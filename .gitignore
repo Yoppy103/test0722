@@ -57,3 +57,7 @@ saved_images/*.jpeg
 stock_predictor/data/*.db
 stock_predictor/data/prices/
 stock_predictor/config.toml
+# kamioka
+!kamioka/data/*.json
+data/*.db
+kamioka/data/*.db
