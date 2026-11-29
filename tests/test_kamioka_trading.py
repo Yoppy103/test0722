@@ -215,13 +215,14 @@ class FakeClient:
             return [{"Code": "72030", "CoName": "トヨタ自動車", "S33Nm": "輸送用機器", "MktNm": "プライム"},
                     {"Code": "13050", "CoName": "ETF", "S33Nm": "その他", "MktNm": "その他"}]
         if path == "/equities/bars/daily":
-            return [{"Date": params["date"], "Code": "72030", "AdjO": 100, "AdjH": 101, "AdjL": 99, "AdjC": 100.5,
+            d = params.get("date") or params["from"]
+            return [{"Date": d, "Code": "72030", "AdjO": 100, "AdjH": 101, "AdjL": 99, "AdjC": 100.5,
                      "AdjVo": 1000, "Va": 100500},
-                    {"Date": params["date"], "Code": "13050", "AdjO": 1, "AdjH": 1, "AdjL": 1, "AdjC": 1, "AdjVo": 1, "Va": 1}]
+                    {"Date": d, "Code": "13050", "AdjO": 1, "AdjH": 1, "AdjL": 1, "AdjC": 1, "AdjVo": 1, "Va": 1}]
         if path == "/fins/summary":
             return []
         if path == "/markets/margin-interest":
-            return [{"Date": params["date"], "Code": "72030", "LongVol": 500, "ShrtVol": 100}]
+            return [{"Date": params.get("date") or params["from"], "Code": "72030", "LongVol": 500, "ShrtVol": 100}]
         if path == "/indices/bars/daily/topix":
             return [{"Date": "2024-01-04", "C": 2400.0}, {"Date": "2024-01-05", "C": 2410.0}]
         return []
@@ -302,3 +303,44 @@ def test_setup_diagnoses_errors(monkeypatch):
         raise requests.exceptions.SSLError("cert")
     monkeypatch.setattr(jquants.JQuantsClient, "get_all", ssl)
     assert "Install Certificates" in check_jquants()[1]
+
+
+def test_loader_by_code_when_few_codes(tmp_path):
+    fc = FakeClient()
+    ds = JQuantsLoader(client=fc, cache_dir=str(tmp_path), min_interval=0, log=lambda m: None).load(
+        date(2024, 1, 4), date(2024, 1, 5), {"7203"})
+    paths = [p for p, _ in fc.calls]
+    assert paths.count("/equities/bars/daily") == 1 and "date" not in fc.calls[1][1]   # 銘柄ごとに期間まとめて1回
+    assert ds.codes == ["7203"]
+
+
+def test_client_retries_timeouts():
+    import requests
+    from kamioka.jquants import JQuantsClient
+
+    class Sess:
+        def __init__(self):
+            self.n = 0
+
+        def get(self, url, **kw):
+            self.n += 1
+            if self.n < 3:
+                raise requests.exceptions.ReadTimeout("slow")
+            r = requests.Response()
+            r.status_code = 200
+            r._content = b'{"data": [{"x": 1}]}'
+            return r
+    waits = []
+    c = JQuantsClient(api_key="k", session=Sess(), sleep=waits.append)
+    assert c.get_all("/x") == [{"x": 1}]
+    assert waits == [5, 10]
+
+    class Bad(Sess):
+        def get(self, url, **kw):
+            r = requests.Response()
+            r.status_code = 401
+            r._content = b"{}"
+            return r
+    with pytest.raises(requests.exceptions.HTTPError):
+        JQuantsClient(api_key="k", session=Bad(), sleep=waits.append).get_all("/x")
+    assert waits == [5, 10]   # 401 はやり直さない

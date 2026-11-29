@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import time
 from datetime import date
 
 import pandas as pd
@@ -23,7 +25,9 @@ def to_jq_code(ticker: str) -> str:
 
 
 class JQuantsClient:
-    def __init__(self, api_key: str | None = None, session=None):
+    def __init__(self, api_key: str | None = None, session=None, timeout: float = 120, retries: int = 5,
+                 backoff: float = 5, sleep=time.sleep):
+        self.timeout, self.retries, self.backoff, self.sleep = timeout, retries, backoff, sleep
         if not api_key:
             from .envfile import load_env
             load_env()
@@ -37,13 +41,32 @@ class JQuantsClient:
         key = None
         while True:
             q = {**params, **({"pagination_key": key} if key else {})}
-            r = self.http.get(f"{BASE}{path}", params=q, headers={"x-api-key": self.api_key}, timeout=60)
-            r.raise_for_status()
-            body = r.json()
+            body = self._request(path, q)
             rows.extend(body.get("data", []))
             key = body.get("pagination_key")
             if not key:
                 return rows
+
+    def _request(self, path: str, q: dict) -> dict:
+        """1ページ分を取得。タイムアウト・通信エラー・429・5xx は待ってやり直す(最大 retries 回、待ち時間は倍々)。"""
+        for attempt in range(self.retries + 1):
+            try:
+                r = self.http.get(f"{BASE}{path}", params=q, headers={"x-api-key": self.api_key}, timeout=self.timeout)
+                status = getattr(r, "status_code", 200)
+                if status == 429 or status >= 500:
+                    raise requests.exceptions.HTTPError(f"HTTP {status}", response=r)
+                r.raise_for_status()
+                return r.json()
+            except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, requests.exceptions.HTTPError) as e:
+                status = getattr(getattr(e, "response", None), "status_code", None)
+                retryable = status is None or status == 429 or status >= 500
+                if not retryable or attempt == self.retries:
+                    raise
+                wait = self.backoff * (2 ** attempt)
+                print(f"  J-Quants の応答待ちでエラー({type(e).__name__})。{wait:.0f}秒後にやり直します"
+                      f"({attempt + 1}/{self.retries})", file=sys.stderr)
+                self.sleep(wait)
+        raise RuntimeError("unreachable")
 
 
 def bars_to_frame(rows: list[dict], adjusted: bool = True) -> pd.DataFrame:

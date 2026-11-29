@@ -25,6 +25,7 @@ from .dataset import FIN_COLUMNS, Dataset, from_long_bars
 from .jquants import JQuantsClient
 
 MARKETS = ("プライム", "スタンダード", "グロース")
+BY_CODE_MAX = 50  # これ以下の銘柄数なら銘柄ごとに取得する
 
 
 def norm_code(code: str) -> str:
@@ -80,9 +81,20 @@ class JQuantsLoader:
                             "market": df["MktNm"]}).drop_duplicates("code").set_index("code")
         return out
 
+    def _cached_code(self, kind: str, code: str, path: str, tag: str, **params) -> list[dict]:
+        f = self.cache / "bycode" / kind / f"{code}_{tag}.json"
+        if f.exists():
+            return json.loads(f.read_text(encoding="utf-8"))
+        rows = self._get(path, code=code, **params)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        return rows
+
     def load(self, start: date, end: date, codes: Optional[set] = None) -> Dataset:
         lst = self.listings()
         keep = set(lst.index) if codes is None else set(codes) & set(lst.index)
+        if codes is not None and len(keep) <= BY_CODE_MAX:
+            return self._load_by_code(start, end, keep, lst)
         bars, fins, margin = [], [], []
         days = [d.date() for d in pd.bdate_range(start, end)]
         for i, d in enumerate(days):
@@ -102,6 +114,27 @@ class JQuantsLoader:
                 c = norm_code(r.get("Code", ""))
                 if c in keep:
                     margin.append((pd.to_datetime(r["Date"]).date(), c, _num(r.get("LongVol")), _num(r.get("ShrtVol"))))
+        return self._build(bars, fins, margin, lst, start, end)
+
+    def _load_by_code(self, start: date, end: date, keep: set, lst: pd.DataFrame) -> Dataset:
+        """銘柄を絞ったときは、銘柄ごとに期間をまとめて取る(1銘柄3回で済む)。"""
+        bars, fins, margin = [], [], []
+        end_tag = min(end, date.today() - timedelta(days=1)).isoformat()   # 当日分は保存しない
+        rng_c = {"from": start.isoformat(), "to": end_tag}
+        for i, c in enumerate(sorted(keep)):
+            self.log(f"取得中 {c} ({i + 1}/{len(keep)})")
+            for r in self._cached_code("bars", c, "/equities/bars/daily", f"{start}_{end_tag}", **rng_c):
+                if _num(r.get("AdjC")) is not None:
+                    bars.append((pd.to_datetime(r["Date"]).date(), c, _num(r.get("AdjO")), _num(r.get("AdjH")),
+                                 _num(r.get("AdjL")), _num(r.get("AdjC")), _num(r.get("AdjVo")), _num(r.get("Va"))))
+            for r in self._cached_code("fins", c, "/fins/summary", end_tag):
+                if r.get("DiscDate") and pd.to_datetime(r["DiscDate"]).date() <= end:
+                    fins.append(fin_row(r, c))
+            for r in self._cached_code("margin", c, "/markets/margin-interest", f"{start}_{end_tag}", **rng_c):
+                margin.append((pd.to_datetime(r["Date"]).date(), c, _num(r.get("LongVol")), _num(r.get("ShrtVol"))))
+        return self._build(bars, fins, margin, lst, start, end)
+
+    def _build(self, bars, fins, margin, lst, start: date, end: date) -> Dataset:
         bars_df = pd.DataFrame(bars, columns=["date", "code", "open", "high", "low", "close", "volume", "turnover"])
         fin_df = pd.DataFrame(fins, columns=FIN_COLUMNS)
         mg_df = pd.DataFrame(margin, columns=["date", "code", "long", "short"])
