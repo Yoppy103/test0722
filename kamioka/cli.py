@@ -14,7 +14,7 @@ CHANNEL = "@kamioka01"
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="kamioka", description="上岡式AI銘柄推奨システム(第1段階: 知識づくり)")
+    ap = argparse.ArgumentParser(prog="kamioka", description="上岡式AI銘柄推奨システム(知識づくり・採点・バックテスト)")
     ap.add_argument("--db", default=DEFAULT_DB)
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("fetch-videos", help="YouTube Data API で動画一覧を取得(YOUTUBE_API_KEY が必要)")
@@ -38,8 +38,11 @@ def main(argv=None) -> int:
     pr = sub.add_parser("prices", help="J-Quants から日足を取得して表示(JQUANTS_API_KEY が必要)")
     pr.add_argument("code")
     pr.add_argument("--days", type=int, default=30)
+    _add_trading_commands(sub)
     args = ap.parse_args(argv)
 
+    if args.cmd in TRADING_COMMANDS:
+        return _trading(args)
     store = KnowledgeStore(args.db)
     if args.cmd == "fetch-videos":
         from .youtube import YouTubeClient
@@ -103,3 +106,97 @@ def main(argv=None) -> int:
         print(df.tail(10).to_string())
         print(DISCLAIMER)
     return 0
+
+
+# ---------------------------------------------------------------- 採点・バックテスト(第2・3段階)
+TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest")
+
+
+def _add_data_args(p):
+    p.add_argument("--synthetic", action="store_true", help="J-Quants を使わず擬似データで動かす(動作確認用)")
+    p.add_argument("--cache", default="data/jquants_cache", help="J-Quants の取得結果を保存するフォルダ")
+    p.add_argument("--codes", help="対象をカンマ区切りの銘柄コードに絞る(試し用。既定は全銘柄)")
+    p.add_argument("--macro", help="任意: date,usdjpy,us10y,vix の CSV(#42 の為替・金利補正と VIX)")
+    p.add_argument("--events", help="任意: date 列の CSV(FOMC・日銀・雇用統計・CPI。#21)")
+
+
+def _add_trading_commands(sub):
+    sub.add_parser("spec", help="42ルールと区分([本人]/[仮説])・実装箇所を表示")
+    f = sub.add_parser("fetch-data", help="J-Quants から全銘柄の日足・決算・信用残を取得してキャッシュ(JQUANTS_API_KEY)")
+    f.add_argument("--start", required=True)
+    f.add_argument("--end", default=date.today().isoformat())
+    _add_data_args(f)
+    s = sub.add_parser("score", help="指定日の引けで全銘柄を採点し、推奨銘柄のランキングを出す")
+    s.add_argument("--date", help="採点日(既定: データの最終日)")
+    s.add_argument("--limit", type=int, default=30)
+    s.add_argument("--csv", help="ランキングを CSV に保存")
+    s.add_argument("--show-excluded", action="store_true", help="除外条件で落ちた銘柄も理由付きで表示")
+    _add_data_args(s)
+    b = sub.add_parser("backtest", help="前半で閾値を調整し、後半で検証するバックテスト")
+    b.add_argument("--start", help="バックテスト開始日(既定: 終了日の1年前)")
+    b.add_argument("--end", help="終了日(既定: データの最終日)")
+    b.add_argument("--train-frac", type=float, default=2 / 3, help="調整期間の割合(既定 2/3 = 1年なら前半8か月)")
+    b.add_argument("--capital", type=float, default=10_000_000)
+    b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
+    b.add_argument("--out", default="data/backtest")
+    _add_data_args(b)
+
+
+def _dataset(args, start=None, end=None):
+    from .dataset import synthetic_dataset
+    from .jquants_data import JQuantsLoader, load_events, load_macro, lookback_start
+    if args.synthetic:
+        ds = synthetic_dataset()
+    else:
+        end = end or date.today()
+        start = lookback_start(start or end - timedelta(days=365))
+        codes = set(args.codes.split(",")) if args.codes else None
+        ds = JQuantsLoader(cache_dir=args.cache, log=lambda m: print(m, file=sys.stderr)).load(start, end, codes)
+        from .dataset import prune_illiquid
+        from .spec import Params
+        ds = prune_illiquid(ds, Params().min_turnover)
+    if args.macro:
+        ds.macro = load_macro(args.macro)
+    if args.events:
+        ds.events = load_events(args.events)
+    return ds
+
+
+def _trading(args) -> int:
+    from . import report
+    from .spec import Params, rules_table
+    if args.cmd == "spec":
+        print(rules_table())
+        return 0
+    if args.cmd == "fetch-data":
+        ds = _dataset(args, date.fromisoformat(args.start), date.fromisoformat(args.end))
+        print(f"{len(ds.codes)} 銘柄 × {len(ds.dates)} 営業日 / 決算 {len(ds.fins)} 件 / 信用残 {len(ds.margin)} 件")
+        return 0
+    if args.cmd == "score":
+        from .scoring import compute
+        d = date.fromisoformat(args.date) if args.date else None
+        ds = _dataset(args, d - timedelta(days=30) if d else None, d)
+        d = d if d in ds.dates else max(x for x in ds.dates if d is None or x <= d)
+        sc = compute(ds, Params())
+        df = sc.ranking(d, ds, include_excluded=args.show_excluded, limit=args.limit)
+        print(f"採点日 {d}(この日の引けまでのデータ。翌営業日の寄付きで打診買いする想定)")
+        print(report.format_ranking(df, sc.regime.at[d, "regime"]))
+        if args.csv:
+            df.to_csv(args.csv, index=False)
+            print(f"保存しました: {args.csv}")
+        return 0
+    if args.cmd == "backtest":
+        from . import backtest as bt
+        end = date.fromisoformat(args.end) if args.end else None
+        start = date.fromisoformat(args.start) if args.start else None
+        ds = _dataset(args, start, end)
+        end = end or ds.dates[-1]
+        start = start or end - timedelta(days=365)
+        rep = bt.walk_forward(ds, start, end, Params(), args.train_frac, args.capital, args.lot,
+                              progress=lambda r: print(f"  調整: {r}", file=sys.stderr))
+        path = report.write_backtest(rep, args.out)
+        print(report.metrics_table({"本人比重(既定値)": rep.test_default, "調整後": rep.test_tuned}))
+        print(f"\n詳細: {path}")
+        print(report.DISCLAIMER)
+        return 0
+    return 1
