@@ -172,6 +172,14 @@ def _dataset(args, start=None, end=None):
     return ds
 
 
+def _progress(r: dict) -> None:
+    ex = r.get("excess_annual_pct")
+    ex = "—" if ex is None or ex != ex else f"{float(ex):+.1f}%"
+    print(f"  調整: 候補{r['min_score']}点以上 / 2回目{r['add2']:+.0%}・3回目{r['add3']:+.0%} / "
+          f"200日線強化{'あり' if r['strict_200'] else 'なし'} → TOPIX超過(年率){ex}・銘柄数{r['positions']}",
+          file=sys.stderr)
+
+
 def _trading(args) -> int:
     from . import report
     from .spec import Params, rules_table
@@ -203,7 +211,7 @@ def _trading(args) -> int:
         end = end or ds.dates[-1]
         start = start or end - timedelta(days=365)
         rep = bt.walk_forward(ds, start, end, Params(), args.train_frac, args.capital, args.lot,
-                              progress=lambda r: print(f"  調整: {r}", file=sys.stderr))
+                              progress=_progress)
         path = report.write_backtest(rep, args.out)
         print(report.metrics_table({"本人比重(既定値)": rep.test_default, "調整後": rep.test_tuned}))
         print(f"\n詳細: {path}")
