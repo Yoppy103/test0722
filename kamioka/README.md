@@ -23,11 +23,11 @@
 
 ```bash
 pip install -r stock_predictor/requirements.txt
-export YOUTUBE_API_KEY=...     # Google Cloud で発行(動画一覧の取得用)
-export JQUANTS_API_KEY=...     # J-Quants のダッシュボードで発行(株価用)
+python -m kamioka setup        # APIキーを聞いて .env に保存(以後は自動で読む)
 ```
 
-キーはチャットやリポジトリに書かず、環境変数で渡してください。
+キーは画面に表示されず、リポジトリ直下の `.env`(Git には登録されない)に保存されます。
+環境変数 `JQUANTS_API_KEY` / `YOUTUBE_API_KEY` を設定していればそちらが優先されます。
 
 ## 使い方
 
@@ -92,7 +92,7 @@ python -m kamioka score --synthetic
 python -m kamioka backtest --synthetic
 
 # J-Quants(Standard)で全銘柄を取得。日別にキャッシュするので2回目以降は速い
-export JQUANTS_API_KEY=...
+python -m kamioka setup        # 初回だけ
 python -m kamioka fetch-data --start 2023-05-01          # 1年のバックテストに要る約2年半分(約16分)
 python -m kamioka score --date 2026-11-27 --csv ranking.csv
 python -m kamioka score --show-excluded --limit 100      # 除外された銘柄も理由付きで

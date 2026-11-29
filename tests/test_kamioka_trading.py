@@ -254,3 +254,24 @@ def test_risk_reward_uses_average_cost_and_52w_high():
     assert t.risk_reward(1000, float("nan"), war=False) >= 2          # 既定値なら1.5倍の目標で条件を満たす
     assert t.risk_reward(1000, 1050, war=False) < 2                   # 52週高値が近いと利幅が足りない
     assert t.risk_reward(1000, float("nan"), war=True) > t.risk_reward(1000, float("nan"), war=False)
+
+
+# ---------- APIキーの保存(setup)
+def test_setup_saves_key_to_env_file(tmp_path, monkeypatch):
+    import getpass
+    import os
+    from kamioka import envfile, jquants
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("JQUANTS_API_KEY", raising=False)
+    monkeypatch.delenv("YOUTUBE_API_KEY", raising=False)
+    monkeypatch.setattr(envfile, "ENV_FILE", tmp_path / ".env")
+    answers = iter(["jq-secret", ""])
+    monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
+    monkeypatch.setattr(jquants.JQuantsClient, "get_all", lambda self, path, **kw: [{"Code": "72030"}])
+    assert cli.main(["setup"]) == 0
+    assert (tmp_path / ".env").read_text(encoding="utf-8") == "JQUANTS_API_KEY=jq-secret\n"
+    monkeypatch.delenv("JQUANTS_API_KEY")
+    envfile.load_env(tmp_path / ".env")
+    assert os.environ["JQUANTS_API_KEY"] == "jq-secret"
+    envfile.save_key("JQUANTS_API_KEY", "new", tmp_path / ".env")   # 上書きしても1行だけ
+    assert (tmp_path / ".env").read_text(encoding="utf-8") == "JQUANTS_API_KEY=new\n"

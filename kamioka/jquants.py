@@ -24,9 +24,12 @@ def to_jq_code(ticker: str) -> str:
 
 class JQuantsClient:
     def __init__(self, api_key: str | None = None, session=None):
+        if not api_key:
+            from .envfile import load_env
+            load_env()
         self.api_key = api_key or os.environ.get("JQUANTS_API_KEY", "")
         if not self.api_key:
-            raise RuntimeError("環境変数 JQUANTS_API_KEY を設定してください")
+            raise RuntimeError("APIキーがありません。python -m kamioka setup で入力してください")
         self.http = session or requests.Session()
 
     def get_all(self, path: str, **params) -> list[dict]:

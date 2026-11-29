@@ -39,7 +39,12 @@ def main(argv=None) -> int:
     pr.add_argument("code")
     pr.add_argument("--days", type=int, default=30)
     _add_trading_commands(sub)
+    sub.add_parser("setup", help="APIキー(J-Quants・YouTube)を入力して .env に保存。以後は自動で読む")
     args = ap.parse_args(argv)
+    from .envfile import load_env
+    load_env()
+    if args.cmd == "setup":
+        return _setup()
 
     if args.cmd in TRADING_COMMANDS:
         return _trading(args)
@@ -200,3 +205,27 @@ def _trading(args) -> int:
         print(report.DISCLAIMER)
         return 0
     return 1
+
+
+def _setup() -> int:
+    """キーを画面に表示せずに聞き、.env(.gitignore 済み)に保存する。"""
+    import getpass
+    from .envfile import ENV_FILE, save_key
+    key = getpass.getpass("J-Quants の APIキーを貼り付けて Enter(画面には表示されません): ").strip()
+    if not key:
+        print("キーが空なので保存しませんでした", file=sys.stderr)
+        return 1
+    save_key("JQUANTS_API_KEY", key)
+    yt = getpass.getpass("YouTube の APIキー(無ければそのまま Enter): ").strip()
+    if yt:
+        save_key("YOUTUBE_API_KEY", yt)
+    print(f"保存しました: {ENV_FILE.resolve()}(Git には登録されません)")
+    try:
+        from .jquants import JQuantsClient
+        n = len(JQuantsClient().get_all("/equities/master"))
+        print(f"J-Quants に接続できました(銘柄一覧 {n} 件)")
+    except Exception as e:  # noqa: BLE001
+        print(f"J-Quants への接続を確認できませんでした: {e}", file=sys.stderr)
+        print("キーが正しいか、ネット接続を確認して、もう一度 python -m kamioka setup を実行してください。", file=sys.stderr)
+        return 1
+    return 0
