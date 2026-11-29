@@ -283,6 +283,8 @@ def check_jquants() -> tuple[bool, str]:
         if code == 429:
             return False, "アクセスが多すぎると言われました。1分ほど待ってから、もう一度 setup してください。"
         return False, f"J-Quants がエラーを返しました(HTTP {code}{': ' + detail if detail else ''})。"
+    except RuntimeError as e:   # キー未設定
+        return False, str(e)
     except Exception as e:  # noqa: BLE001
         return False, f"予期しないエラーです: {type(e).__name__}: {e}"
 
