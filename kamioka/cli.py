@@ -40,11 +40,16 @@ def main(argv=None) -> int:
     pr.add_argument("--days", type=int, default=30)
     _add_trading_commands(sub)
     sub.add_parser("setup", help="APIキー(J-Quants・YouTube)を入力して .env に保存。以後は自動で読む")
+    sub.add_parser("check", help="保存したキーで J-Quants に接続できるか確かめる(原因と直し方を表示)")
     args = ap.parse_args(argv)
     from .envfile import load_env
     load_env()
     if args.cmd == "setup":
         return _setup()
+    if args.cmd == "check":
+        ok, msg = check_jquants()
+        print(msg, file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
 
     if args.cmd in TRADING_COMMANDS:
         return _trading(args)
@@ -208,24 +213,83 @@ def _trading(args) -> int:
 
 
 def _setup() -> int:
-    """キーを画面に表示せずに聞き、.env(.gitignore 済み)に保存する。"""
+    """キーを画面に表示せずに聞き、.env(.gitignore 済み)に保存して接続を確かめる。"""
     import getpass
     from .envfile import ENV_FILE, save_key
-    key = getpass.getpass("J-Quants の APIキーを貼り付けて Enter(画面には表示されません): ").strip()
+    key = clean_key(getpass.getpass("J-Quants の APIキーを貼り付けて Enter(画面には表示されません): "))
     if not key:
         print("キーが空なので保存しませんでした", file=sys.stderr)
         return 1
+    print(f"受け取ったキー: {len(key)} 文字(先頭 {key[:3]}…)")
+    warn = key_warning(key)
+    if warn:
+        print("注意: " + warn, file=sys.stderr)
     save_key("JQUANTS_API_KEY", key)
-    yt = getpass.getpass("YouTube の APIキー(無ければそのまま Enter): ").strip()
+    yt = clean_key(getpass.getpass("YouTube の APIキー(無ければそのまま Enter): "))
     if yt:
         save_key("YOUTUBE_API_KEY", yt)
     print(f"保存しました: {ENV_FILE.resolve()}(Git には登録されません)")
+    ok, msg = check_jquants()
+    print(msg, file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 1
+
+
+def clean_key(raw: str) -> str:
+    """貼り付けで混ざりやすい空白・改行・引用符・「x-api-key:」などの前置きを取り除く。"""
+    k = "".join(raw.split()).strip("\"'")
+    for prefix in ("x-api-key:", "JQUANTS_API_KEY=", "APIキー:", "APIキー："):
+        if k.lower().startswith(prefix.lower()):
+            k = k[len(prefix):]
+    return k
+
+
+def key_warning(key: str) -> str | None:
+    if key.count(".") >= 2 and len(key) > 200:
+        return ("リフレッシュトークン/IDトークン(旧方式 V1)のようです。今のJ-Quantsでは使えません。"
+                "ダッシュボードの「APIキー」を発行してコピーしてください。")
+    if "@" in key:
+        return "メールアドレスのようです。必要なのはダッシュボードで発行する「APIキー」です。"
+    if len(key) < 16:
+        return "キーが短すぎます。途中までしかコピーできていないかもしれません。"
+    return None
+
+
+def check_jquants() -> tuple[bool, str]:
+    """J-Quants に接続し、失敗したら原因と直し方を返す。キーそのものは表示しない。"""
     try:
+        import requests  # noqa: F401
         from .jquants import JQuantsClient
+    except ImportError as e:
+        return False, (f"必要なパッケージが入っていません({e.name})。\n"
+                       "直し方: 次を実行してから、もう一度 setup してください。\n"
+                       "  python3 -m pip install -r stock_predictor/requirements.txt")
+    import requests
+    try:
         n = len(JQuantsClient().get_all("/equities/master"))
-        print(f"J-Quants に接続できました(銘柄一覧 {n} 件)")
+        return True, f"J-Quants に接続できました(銘柄一覧 {n} 件)。設定は完了です。"
+    except requests.exceptions.SSLError:
+        return False, ("通信の証明書を確認できませんでした(Mac の Python でよく起きます)。\n"
+                       "直し方: Finder で「アプリケーション」→「Python 3.x」フォルダを開き、"
+                       "「Install Certificates.command」をダブルクリック。終わったらもう一度 setup してください。")
+    except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+        return False, "J-Quants のサーバーにつながりませんでした。ネット接続を確認して、もう一度 setup してください。"
+    except requests.exceptions.HTTPError as e:
+        code = e.response.status_code if e.response is not None else None
+        detail = _api_message(e.response)
+        if code in (401, 403):
+            return False, (f"キーが受け付けられませんでした(HTTP {code}{': ' + detail if detail else ''})。\n"
+                           "直し方: J-Quants のサイトにログインし、ダッシュボードの「APIキー」をコピーし直して、"
+                           "もう一度 setup してください。メールアドレス・パスワード・リフレッシュトークンでは接続できません。")
+        if code == 429:
+            return False, "アクセスが多すぎると言われました。1分ほど待ってから、もう一度 setup してください。"
+        return False, f"J-Quants がエラーを返しました(HTTP {code}{': ' + detail if detail else ''})。"
     except Exception as e:  # noqa: BLE001
-        print(f"J-Quants への接続を確認できませんでした: {e}", file=sys.stderr)
-        print("キーが正しいか、ネット接続を確認して、もう一度 python -m kamioka setup を実行してください。", file=sys.stderr)
-        return 1
-    return 0
+        return False, f"予期しないエラーです: {type(e).__name__}: {e}"
+
+
+def _api_message(resp) -> str:
+    try:
+        body = resp.json()
+        return str(body.get("message") or body.get("error") or "")[:200]
+    except Exception:  # noqa: BLE001
+        return ""

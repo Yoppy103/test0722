@@ -275,3 +275,30 @@ def test_setup_saves_key_to_env_file(tmp_path, monkeypatch):
     assert os.environ["JQUANTS_API_KEY"] == "jq-secret"
     envfile.save_key("JQUANTS_API_KEY", "new", tmp_path / ".env")   # 上書きしても1行だけ
     assert (tmp_path / ".env").read_text(encoding="utf-8") == "JQUANTS_API_KEY=new\n"
+
+
+def test_setup_diagnoses_errors(monkeypatch):
+    import requests
+    from kamioka import jquants
+    from kamioka.cli import check_jquants, clean_key, key_warning
+    assert clean_key(' "abc def\n" ') == "abcdef"
+    assert clean_key("x-api-key: KEY123") == "KEY123"
+    assert "リフレッシュトークン" in key_warning("a" * 150 + "." + "b" * 100 + "." + "c" * 50)
+    assert "メール" in key_warning("taro@example.com")
+    monkeypatch.setenv("JQUANTS_API_KEY", "dummy-key-123456")
+
+    def fail(status):
+        def f(self, path, **kw):
+            r = requests.Response()
+            r.status_code = status
+            r._content = b'{"message": "Invalid API key"}'
+            raise requests.exceptions.HTTPError(response=r)
+        return f
+    monkeypatch.setattr(jquants.JQuantsClient, "get_all", fail(401))
+    ok, msg = check_jquants()
+    assert not ok and "HTTP 401" in msg and "Invalid API key" in msg and "dummy-key" not in msg
+
+    def ssl(self, path, **kw):
+        raise requests.exceptions.SSLError("cert")
+    monkeypatch.setattr(jquants.JQuantsClient, "get_all", ssl)
+    assert "Install Certificates" in check_jquants()[1]
