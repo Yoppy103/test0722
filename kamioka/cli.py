@@ -150,8 +150,8 @@ def _add_trading_commands(sub):
     b.add_argument("--capital", type=float, default=10_000_000)
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
-    b.add_argument("--version", choices=["both", "current", "improved"], default="both",
-                   help="both = 現行版と改善版を同じ期間で比べる(既定)")
+    b.add_argument("--version", choices=["all", "both", "current", "improved", "wide"], default="all",
+                   help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
     a.add_argument("--years", type=float, default=3)
@@ -224,7 +224,7 @@ def _trading(args) -> int:
         start = start or end - timedelta(days=int(365 * args.years))
         start = max(start, ds.dates[0])
         from .spec import VERSIONS, preset
-        names = ["current", "improved"] if args.version == "both" else [args.version]
+        names = {"all": ["current", "improved", "wide"], "both": ["current", "improved"]}.get(args.version, [args.version])
         reps = {}
         for name in names:
             print(f"--- {VERSIONS[name]}", file=sys.stderr)

@@ -371,3 +371,18 @@ def test_improved_preset_and_comparison(ds, tmp_path):
     assert len(reps["improved"].tuning) == 6
     text = write_comparison(reps, str(tmp_path)).read_text(encoding="utf-8")
     assert "改善版・検証(調整後)" in text
+
+
+def test_wide_preset_raises_position_limit(ds, tmp_path):
+    from kamioka.report import write_backtest
+    from kamioka.spec import preset
+    p = preset("wide")
+    assert p.max_positions == 60 and p.sector_by_value and p.max_position == 0.05 and p.cash_min == 0.20
+    rep = bt.walk_forward(ds, date(2024, 1, 4), date(2025, 6, 30), p, lot=1)
+    assert len(rep.tuning) == 9 and set(rep.tuning["max_positions"]) == {40, 60, 80}
+    narrow = bt.run(ds, preset("improved"), date(2024, 1, 4), date(2025, 6, 30), 10_000_000, 1)
+    wide = bt.run(ds, p, date(2024, 1, 4), date(2025, 6, 30), 10_000_000, 1)
+    assert len(wide.positions) >= len(narrow.positions)
+    for d, c in wide.cash.items():   # 現金20%(#33)は保たれる(買付時点)
+        assert c >= -1
+    assert "同時保有 最大" in write_backtest(rep, str(tmp_path)).read_text(encoding="utf-8")

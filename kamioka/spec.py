@@ -137,6 +137,8 @@ class Params:
     max_position: float = 0.05          # #34
     max_positions: int = 20
     max_sector: float = 0.25
+    sector_by_value: bool = False       # 業種の上限を「保有の時価」で数える(False は1銘柄=5%として数える)
+    grid_name: str = ""                 # 調整期間で総当たりする候補の組(backtest.GRIDS)。空なら版に応じて自動
     max_trade_loss: float = 0.01        # #35
     near_ma200: float = 0.03            # #39 200日線付近 = ±3%
     use_watchlist: bool = True          # #4
@@ -156,6 +158,7 @@ class Params:
 VERSIONS = {
     "current": "現行版(仕様書どおり。本人の比重5:3:2、70点以上)",
     "improved": "改善版(2026-11-30 分析にもとづく: 上位10銘柄・監視リスト300・割安/業種を重視・仮説ルール緩和)",
+    "wide": "分散拡大版(改善版 + 同時保有20→60銘柄・業種上限を時価で計算。現金比率20%と1銘柄5%は本人ルールのまま)",
 }
 
 
@@ -172,6 +175,11 @@ def preset(name: str) -> Params:
             time_stop_days=10**6,                 # 案4: 時間切れ(#32 仮説)をやめる
             min_rr=1.0,                           # 案4: リスクリワード 2 → 1 に緩める(#20)
         )
+    if name == "wide":
+        # 改善版は投資比率が平均4割で、残り6割が現金のまま。3分割の1回目(5%の1/3)で止まる銘柄が多く、
+        # 20銘柄では最大でも約3割しか投資されない。本人は100銘柄以上に分散しているので、銘柄数を増やして
+        # 現金を働かせる [仮説]。1銘柄5%(#34)、現金20%(#33)、1回1%の損失上限(#35)は変えない。
+        return preset("improved").with_(max_positions=60, sector_by_value=True, grid_name="wide")
     raise ValueError(f"unknown version: {name}")
 
 

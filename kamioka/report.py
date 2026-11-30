@@ -80,7 +80,7 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
         metrics_table({"調整期間・本人比重": rep.train_default or {}, "調整期間・調整後": rep.train_tuned or {},
                        "検証期間・本人比重": rep.test_default, "検証期間・調整後": rep.test_tuned}), "",
         f"調整後の閾値: {'毎日の上位 %d 銘柄' % best.top_n_daily if best.top_n_daily else '候補の点数 %g 点以上' % best.min_score}、"
-        f"2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}", "",
+        f"2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}・同時保有 最大{best.max_positions}銘柄", "",
         "## 地合い判定の効果(検証期間・既定値)", "",
         metrics_table({"判定なし": rep.ablation["none"], "指数トレンドのみ": rep.ablation["trend"],
                        "全部入り": rep.ablation["full"]}), "",
@@ -121,7 +121,7 @@ def _has_tabulate() -> bool:
         return False
 
 
-VERSION_LABEL = {"current": "現行版", "improved": "改善版"}
+VERSION_LABEL = {"current": "現行版", "improved": "改善版", "wide": "分散拡大版"}
 
 
 def compare_table(reps: dict) -> str:
@@ -139,7 +139,7 @@ def write_comparison(reps: dict, out_dir: str) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     r = next(iter(reps.values()))
-    md = ["# 現行版と改善版の比較", "",
+    md = ["# 版ごとの比較", "",
           f"調整期間 {r.train[0]}〜{r.train[1]} / 検証期間 {r.test[0]}〜{r.test[1]}", "",
           *[f"- {VERSION_LABEL.get(k, k)}: {VERSIONS.get(k, '')}" for k in reps], "",
           "判断には「検証」の列(調整に使っていない期間)を使います。", "",

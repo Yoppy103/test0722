@@ -28,6 +28,11 @@ GRID_TOPN = {   # 「上位N銘柄」方式の版では、点数の下限の代�
     "top_n_daily": [5, 10, 20],
     "add2,add3": [(-0.08, -0.15), (-0.10, -0.20)],
 }
+GRID_WIDE = {    # 分散拡大版: 毎日の上位N と 同時保有の上限 を一緒に調整する
+    "top_n_daily": [5, 10, 20],
+    "max_positions": [40, 60, 80],
+}
+GRIDS = {"default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE}
 
 
 def metrics(res: Result, topix: pd.Series) -> dict:
@@ -91,7 +96,7 @@ def run(ds: Dataset, p: Params, start: date, end: date, capital: float, lot: int
 
 
 def grid(base: Params):
-    g = GRID_TOPN if base.top_n_daily else GRID
+    g = GRIDS[base.grid_name] if base.grid_name else (GRID_TOPN if base.top_n_daily else GRID)
     keys = list(g)
     for combo in itertools.product(*(g[k] for k in keys)):
         kw = {}
@@ -139,8 +144,8 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
             cache[key] = scoring.compute(ds, p)
         m = metrics(run(ds, p, tr0, tr1, capital, lot, scores=cache[key]), ds.topix)
         val = m.get("excess_annual_pct", np.nan)
-        rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "add2": p.add2, "add3": p.add3,
-                     "strict_200": p.strict_200,
+        rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "max_positions": p.max_positions,
+                     "add2": p.add2, "add3": p.add3, "strict_200": p.strict_200,
                      "excess_annual_pct": val, "max_drawdown_pct": m.get("max_drawdown_pct"),
                      "positions": m.get("positions")})
         if progress:

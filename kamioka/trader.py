@@ -246,7 +246,8 @@ class Trader:
                 sect_amt: dict[str, float] = {}
                 equity = cash + sum(ps.shares * _last(C, d, ps.code) for ps in open_pos.values())
                 for ps in open_pos.values():
-                    sect_amt[ps.sector] = sect_amt.get(ps.sector, 0.0) + self._budget(equity)
+                    amt = ps.shares * _last(C, d, ps.code) if p.sector_by_value else self._budget(equity)
+                    sect_amt[ps.sector] = sect_amt.get(ps.sector, 0.0) + amt
                 for code, score in cands.items():
                     if n_open >= p.max_positions:                         # #34
                         break
