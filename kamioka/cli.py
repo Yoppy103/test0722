@@ -150,6 +150,8 @@ def _add_trading_commands(sub):
     b.add_argument("--capital", type=float, default=10_000_000)
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
+    b.add_argument("--version", choices=["both", "current", "improved"], default="both",
+                   help="both = 現行版と改善版を同じ期間で比べる(既定)")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
     a.add_argument("--years", type=float, default=3)
@@ -183,8 +185,8 @@ def _dataset(args, start=None, end=None):
 def _progress(r: dict) -> None:
     ex = r.get("excess_annual_pct")
     ex = "—" if ex is None or ex != ex else f"{float(ex):+.1f}%"
-    print(f"  調整: 候補{r['min_score']}点以上 / 2回目{r['add2']:+.0%}・3回目{r['add3']:+.0%} / "
-          f"200日線強化{'あり' if r['strict_200'] else 'なし'} → TOPIX超過(年率){ex}・銘柄数{r['positions']}",
+    cand = f"毎日上位{r['top_n_daily']}銘柄" if r.get("top_n_daily") else f"候補{r['min_score']}点以上"
+    print(f"  調整: {cand} / 2回目{r['add2']:+.0%}・3回目{r['add3']:+.0%} → TOPIX超過(年率){ex}・銘柄数{r['positions']}",
           file=sys.stderr)
 
 
@@ -221,12 +223,19 @@ def _trading(args) -> int:
         end = end or ds.dates[-1]
         start = start or end - timedelta(days=int(365 * args.years))
         start = max(start, ds.dates[0])
-        rep = bt.walk_forward(ds, start, end, Params(), args.train_frac, args.capital, args.lot,
-                              progress=_progress)
-        path = report.write_backtest(rep, args.out)
+        from .spec import VERSIONS, preset
+        names = ["current", "improved"] if args.version == "both" else [args.version]
+        reps = {}
+        for name in names:
+            print(f"--- {VERSIONS[name]}", file=sys.stderr)
+            reps[name] = bt.walk_forward(ds, start, end, preset(name), args.train_frac, args.capital, args.lot,
+                                         progress=_progress)
+            report.write_backtest(reps[name], f"{args.out}/{name}")
+        rep = next(iter(reps.values()))
         print(f"調整期間(in-sample) {rep.train[0]}〜{rep.train[1]} / 検証期間(out-of-sample) {rep.test[0]}〜{rep.test[1]}")
-        print(report.metrics_table({"調整期間・調整後": rep.train_tuned, "検証期間・本人比重": rep.test_default,
-                                    "検証期間・調整後": rep.test_tuned}))
+        table = report.compare_table(reps)
+        print(table)
+        path = report.write_comparison(reps, args.out)
         print(f"\n詳細: {path}")
         print(report.DISCLAIMER)
         return 0

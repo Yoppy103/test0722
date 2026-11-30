@@ -246,6 +246,10 @@ def compute(ds: Dataset, p: Params, regime_mode: str = "full") -> Scores:
     parts["Isector"] = isec                                                                # #5
 
     raw_total = sum(parts[k].fillna(0) for k in COMPONENTS)
+    w_sum = (p.w_p52 + p.w_market + p.w_reversal + p.w_season + p.w_dev25 + p.w_boll + p.w_t200 + p.w_margin
+             + p.w_k3 + p.w_value + p.w_sector)
+    if w_sum > 0 and abs(w_sum - 100) > 1e-9:   # 配点を変えても満点を100点にそろえる
+        raw_total = raw_total * (100 / w_sum)
     raw_total = raw_total.where(c.notna())
 
     # --- 除外条件
@@ -265,7 +269,11 @@ def compute(ds: Dataset, p: Params, regime_mode: str = "full") -> Scores:
     feats = dict(close=c, sma5=sma5, sma25=sma25, sma75=sma75, sma200=sma200, p52=p52, hi52=hi52, lo52=lo52,
                  dev25=dev25, rsi=rsi, k3=k3_cnt, fcst_up=fcst_up, per=per, pbr=pbr, margin_ratio=margin_ratio,
                  drop2=drop2, slope200=slope200)
-    return Scores(total=total, raw_total=raw_total, parts=parts, excluded=ex, regime=reg, features=feats)
+    # 全銘柄・長期間でもメモリに収まるよう、表を単精度にする
+    f32 = lambda df: df.astype("float32") if isinstance(df, pd.DataFrame) else df  # noqa: E731
+    parts = {k: f32(v) for k, v in parts.items()}
+    feats = {k: (v if k == "fcst_up" else f32(v)) for k, v in feats.items()}
+    return Scores(total=f32(total), raw_total=f32(raw_total), parts=parts, excluded=ex, regime=reg, features=feats)
 
 
 def _gap_block(o: pd.DataFrame, l: pd.DataFrame, fins: pd.DataFrame, p: Params) -> pd.DataFrame:

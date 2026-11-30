@@ -23,7 +23,10 @@ from .trader import Result, Trader
 GRID = {
     "min_score": [60, 65, 70, 75],
     "add2,add3": [(-0.08, -0.15), (-0.10, -0.20)],
-    "strict_200": [False, True],
+}
+GRID_TOPN = {   # 「上位N銘柄」方式の版では、点数の下限の代わりに N を調整する
+    "top_n_daily": [5, 10, 20],
+    "add2,add3": [(-0.08, -0.15), (-0.10, -0.20)],
 }
 
 
@@ -88,8 +91,9 @@ def run(ds: Dataset, p: Params, start: date, end: date, capital: float, lot: int
 
 
 def grid(base: Params):
-    keys = list(GRID)
-    for combo in itertools.product(*(GRID[k] for k in keys)):
+    g = GRID_TOPN if base.top_n_daily else GRID
+    keys = list(g)
+    for combo in itertools.product(*(g[k] for k in keys)):
         kw = {}
         for k, v in zip(keys, combo):
             if "," in k:
@@ -135,7 +139,8 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
             cache[key] = scoring.compute(ds, p)
         m = metrics(run(ds, p, tr0, tr1, capital, lot, scores=cache[key]), ds.topix)
         val = m.get("excess_annual_pct", np.nan)
-        rows.append({"min_score": p.min_score, "add2": p.add2, "add3": p.add3, "strict_200": p.strict_200,
+        rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "add2": p.add2, "add3": p.add3,
+                     "strict_200": p.strict_200,
                      "excess_annual_pct": val, "max_drawdown_pct": m.get("max_drawdown_pct"),
                      "positions": m.get("positions")})
         if progress:

@@ -241,6 +241,7 @@ class Trader:
             if reg != rg.COLLAPSE and not self._event_tomorrow(d):     # #41 #21
                 row = sc.total.loc[d]
                 cands = row[row >= p.min_score].sort_values(ascending=False)
+                accepted = 0
                 n_open = len(open_pos)
                 sect_amt: dict[str, float] = {}
                 equity = cash + sum(ps.shares * _last(C, d, ps.code) for ps in open_pos.values())
@@ -259,7 +260,10 @@ class Trader:
                     if self.risk_reward(C.at[d, code], hi52.at[d, code], reg == rg.WAR) < p.min_rr:   # #20
                         continue
                     parts = {k: _num(sc.parts[k].at[d, code]) for k in COMPONENTS}
+                    if p.top_n_daily and accepted >= p.top_n_daily:
+                        break
                     pending_buys.append((code, float(score), parts))
+                    accepted += 1
                     sect_amt[sector] = sect_amt.get(sector, 0.0) + self._budget(equity)
                     n_open += 1
 

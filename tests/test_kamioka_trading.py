@@ -181,7 +181,7 @@ def test_cash_reserve_and_position_cap(ds):
 def test_walk_forward_split_and_report(ds, tmp_path):
     rep = bt.walk_forward(ds, date(2024, 1, 4), date(2025, 6, 30), lot=1)
     assert rep.train[1] < rep.test[0]
-    assert len(rep.tuning) == 16
+    assert len(rep.tuning) == 8
     assert set(rep.ablation) == {"none", "trend", "full"}
     assert rep.train_default["end"] == str(rep.train[1]) and rep.train_tuned["start"] == str(rep.train[0])
     from kamioka.report import write_backtest
@@ -357,3 +357,17 @@ def test_analysis_runs_and_formats(ds):
     assert ab["既定との差"].iloc[0] == 0 and len(ab) > 20
     text = format_analysis(a)
     assert "採点項目の予測力" in text and "1つずつ外したとき" in text
+
+
+
+def test_improved_preset_and_comparison(ds, tmp_path):
+    from kamioka.report import write_comparison
+    from kamioka.spec import preset
+    p = preset("improved")
+    assert p.top_n_daily == 10 and p.w_k3 == 0 and p.w_value == 15
+    sc = compute(ds, p)
+    assert float(sc.raw_total.max().max()) <= 100 + 1e-3     # 配点を変えても満点100
+    reps = {n: bt.walk_forward(ds, date(2024, 1, 4), date(2025, 6, 30), preset(n), lot=1) for n in ("current", "improved")}
+    assert len(reps["improved"].tuning) == 6
+    text = write_comparison(reps, str(tmp_path)).read_text(encoding="utf-8")
+    assert "改善版・検証(調整後)" in text

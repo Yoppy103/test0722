@@ -96,7 +96,8 @@ python -m kamioka setup        # 初回だけ
 python -m kamioka fetch-data --start 2023-05-01          # 1年のバックテストに要る約2年半分(約16分)
 python -m kamioka score --date 2026-11-27 --csv ranking.csv
 python -m kamioka score --show-excluded --limit 100      # 除外された銘柄も理由付きで
-python -m kamioka backtest --lot 1                       # 直近3年: 前半2年で調整、後半1年で検証
+python -m kamioka backtest --lot 1                       # 直近3年: 前半2年で調整、後半1年で検証。現行版と改善版を比べる
+python -m kamioka analyze                                # ルールごとの効き目(採点項目・除外条件・売買ルール)
 python -m kamioka backtest --years 8 --lot 1             # 約8年(取得に約1時間、メモリ数GB)
 ```
 
@@ -106,3 +107,12 @@ python -m kamioka backtest --years 8 --lot 1             # 約8年(取得に約1
 
 任意の入力: `--macro`(date,usdjpy,us10y,vix の CSV。#42 の為替・金利補正とVIX)、`--events`(FOMC・日銀・
 雇用統計・CPI の日付。#21)。無い場合はその補正をかけません。
+
+### 現行版と改善版
+
+`backtest` は既定で2つの設定を同じ期間で比べます(`--version current` / `improved` で片方だけ)。
+
+- 現行版: 仕様書どおり(本人の比重5:3:2、70点以上を候補)
+- 改善版: 2026-11-30 のルール分析(3年分の実データ)を受けた変更 [仮説]。毎日の点数上位10銘柄を候補、監視リスト300、
+  割安 5→15点・業種の強さ 5→10点、底値圏 20→5点、3増は点数から外して除外条件だけに、時間切れ(#32)なし、リスクリワード 2→1。
+  配点を変えても満点は100点にそろえます。

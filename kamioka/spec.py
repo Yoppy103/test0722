@@ -120,6 +120,7 @@ class Params:
     rate_penalty: float = 3
     high_per_mult: float = 1.5
     min_score: float = 70               # #9
+    top_n_daily: int = 0                # 改善版: 0なら「min_score以上」、1以上なら「その日の点数上位N銘柄」を候補にする
     # --- 売買
     min_rr: float = 2.0                 # #20
     add2: float = -0.08                 # #23
@@ -150,6 +151,28 @@ class Params:
 
     def as_dict(self) -> dict:
         return asdict(self)
+
+
+VERSIONS = {
+    "current": "現行版(仕様書どおり。本人の比重5:3:2、70点以上)",
+    "improved": "改善版(2026-11-30 分析にもとづく: 上位10銘柄・監視リスト300・割安/業種を重視・仮説ルール緩和)",
+}
+
+
+def preset(name: str) -> Params:
+    """比較用の設定。improved は 3年分のルール分析(割安#2と業種#5だけに予測力)を受けた変更 [仮説]。"""
+    if name == "current":
+        return Params()
+    if name == "improved":
+        return Params(
+            top_n_daily=10, min_score=0,          # 案2: 70点以上 → その日の上位10銘柄
+            watchlist_size=300,                   # 案2: 監視リスト100 → 300(#4)
+            w_value=15, w_sector=10,              # 案3: 割安 5→15、業種の強さ 5→10
+            w_p52=5, w_k3=0,                      # 案3: 底値圏 20→5、3増は点数から外し除外条件だけに(#1)
+            time_stop_days=10**6,                 # 案4: 時間切れ(#32 仮説)をやめる
+            min_rr=1.0,                           # 案4: リスクリワード 2 → 1 に緩める(#20)
+        )
+    raise ValueError(f"unknown version: {name}")
 
 
 def rules_table() -> str:
