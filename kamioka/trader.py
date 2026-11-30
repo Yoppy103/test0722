@@ -73,6 +73,8 @@ class Result:
     skipped_lot: int
     params: Params
     cash: pd.Series | None = None
+    pending_buys: list = field(default_factory=list)    # 最終日の引けで決めた翌営業日の注文(仮想売買で使う)
+    pending_sells: dict = field(default_factory=dict)
 
     def trades_frame(self) -> pd.DataFrame:
         rows = []
@@ -278,7 +280,8 @@ class Trader:
             pos.realized += pos.shares * _last(C, last, pos.code) * (1 - self.fee)
             pos.exit_reason = "open_at_end"
         return Result(pd.Series(equity_curve), done + list(open_pos.values()),
-                      regime.reindex(dates), skipped_lot, p, cash=pd.Series(cash_curve))
+                      regime.reindex(dates), skipped_lot, p, cash=pd.Series(cash_curve),
+                      pending_buys=list(pending_buys), pending_sells=dict(pending_sells))
 
     def _event_tomorrow(self, d: date) -> bool:
         if not self.ds.events:

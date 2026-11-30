@@ -386,3 +386,19 @@ def test_wide_preset_raises_position_limit(ds, tmp_path):
     for d, c in wide.cash.items():   # 現金20%(#33)は保たれる(買付時点)
         assert c >= -1
     assert "同時保有 最大" in write_backtest(rep, str(tmp_path)).read_text(encoding="utf-8")
+
+
+def test_paper_trading_daily_run(ds, tmp_path):
+    from pathlib import Path
+    from kamioka.paper import PaperConfig, init_config, run_paper
+    out = Path(tmp_path) / "paper"
+    cfg = init_config(out, date(2024, 6, 3), "wide", 10_000_000, 1)
+    cfg = PaperConfig.load(out / "config.json")
+    assert cfg.to_params() == __import__("kamioka.spec", fromlist=["preset"]).preset("wide")
+    text, res = run_paper(ds, cfg, out)
+    for h in ("## 成績", "## 明日(次の営業日)の注文", "## 保有銘柄", "TOPIX"):
+        assert h in text
+    assert (out / "history" / f"{ds.dates[-1]}.md").exists() and (out / "fills.csv").exists()
+    assert len(res.positions) > 0
+    text2, _ = run_paper(ds, cfg, out)          # 同じデータでたどり直しても記録は変わらない
+    assert "⚠" not in text2

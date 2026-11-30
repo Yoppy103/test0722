@@ -119,7 +119,7 @@ def main(argv=None) -> int:
 
 
 # ---------------------------------------------------------------- 採点・バックテスト(第2・3段階)
-TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze")
+TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze", "paper")
 
 
 def _add_data_args(p):
@@ -160,6 +160,15 @@ def _add_trading_commands(sub):
     a.add_argument("--lot", type=int, default=1)
     a.add_argument("--out", default="data/analysis/rule_analysis.md")
     _add_data_args(a)
+    pp = sub.add_parser("paper", help="毎日の仮想売買: 最新データで推奨・明日の注文・保有・損益・TOPIX比較を出す")
+    pp.add_argument("--version", choices=["wide", "improved", "current"], default="wide",
+                    help="初回だけ有効。どの版で仮想売買するか(既定: 分散拡大版)")
+    pp.add_argument("--capital", type=float, default=10_000_000, help="初回だけ有効。仮想の元手")
+    pp.add_argument("--lot", type=int, default=1, help="初回だけ有効。売買単位(既定1株=単元未満株)")
+    pp.add_argument("--start", help="初回だけ有効。開始日(既定: データの最終日)")
+    pp.add_argument("--reset", action="store_true", help="記録を消して、今日から始め直す")
+    pp.add_argument("--out", default="data/paper")
+    _add_data_args(pp)
 
 
 def _dataset(args, start=None, end=None):
@@ -239,6 +248,8 @@ def _trading(args) -> int:
         print(f"\n詳細: {path}")
         print(report.DISCLAIMER)
         return 0
+    if args.cmd == "paper":
+        return _paper(args)
     if args.cmd == "analyze":
         from pathlib import Path
         from .analysis import format_analysis, run_analysis
@@ -258,6 +269,29 @@ def _trading(args) -> int:
         print(f"保存しました: {out}")
         return 0
     return 1
+
+
+def _paper(args) -> int:
+    import shutil
+    from pathlib import Path
+    from .paper import PaperConfig, init_config, run_paper
+    out = Path(args.out)
+    if args.reset and out.exists():
+        shutil.rmtree(out)
+        print("これまでの仮想売買の記録を消しました。", file=sys.stderr)
+    cfg_path = out / "config.json"
+    cfg = PaperConfig.load(cfg_path) if cfg_path.exists() else None
+    start = cfg.start if cfg else (date.fromisoformat(args.start) if args.start else None)
+    ds = _dataset(args, start or date.today() - timedelta(days=7), None)
+    if cfg is None:
+        start = start or ds.dates[-1]
+        start = min(d for d in ds.dates if d >= start) if any(d >= start for d in ds.dates) else ds.dates[-1]
+        cfg = init_config(out, start, args.version, args.capital, args.lot)
+        print(f"仮想売買を {start} から始めます(設定を {cfg_path} に保存。以後は毎日同じ設定で続きます)。", file=sys.stderr)
+    text, _ = run_paper(ds, cfg, out)
+    print(text)
+    print(f"\n保存しました: {out / 'report.md'}(日付ごとの控えは {out / 'history'}/)")
+    return 0
 
 
 def _setup() -> int:

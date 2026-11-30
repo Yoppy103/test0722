@@ -63,5 +63,6 @@ data/*.db
 kamioka/data/*.db
 data/analysis/
 data/backtest/
+data/paper/
 data/jquants_cache/
 .env
