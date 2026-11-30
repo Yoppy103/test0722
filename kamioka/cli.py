@@ -119,7 +119,7 @@ def main(argv=None) -> int:
 
 
 # ---------------------------------------------------------------- 採点・バックテスト(第2・3段階)
-TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest")
+TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze")
 
 
 def _add_data_args(p):
@@ -151,6 +151,13 @@ def _add_trading_commands(sub):
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
     _add_data_args(b)
+    a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
+    a.add_argument("--years", type=float, default=3)
+    a.add_argument("--end")
+    a.add_argument("--capital", type=float, default=10_000_000)
+    a.add_argument("--lot", type=int, default=1)
+    a.add_argument("--out", default="data/analysis/rule_analysis.md")
+    _add_data_args(a)
 
 
 def _dataset(args, start=None, end=None):
@@ -222,6 +229,24 @@ def _trading(args) -> int:
                                     "検証期間・調整後": rep.test_tuned}))
         print(f"\n詳細: {path}")
         print(report.DISCLAIMER)
+        return 0
+    if args.cmd == "analyze":
+        from pathlib import Path
+        from .analysis import format_analysis, run_analysis
+        end = date.fromisoformat(args.end) if args.end else None
+        start = None if args.synthetic else (end or date.today()) - timedelta(days=int(365 * args.years))
+        ds = _dataset(args, start, end)
+        end = end or ds.dates[-1]
+        start = max(start or end - timedelta(days=int(365 * args.years)), ds.dates[0])
+        print("分析中です(数分〜十数分かかります)…", file=sys.stderr)
+        res = run_analysis(ds, start, end, args.capital, args.lot,
+                           progress=lambda r: print(f"  {r['変更']}: TOPIX超過 {r['TOPIX超過(年率)%']:+.1f}%", file=sys.stderr))
+        text = format_analysis(res)
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(text)
+        print(f"保存しました: {out}")
         return 0
     return 1
 

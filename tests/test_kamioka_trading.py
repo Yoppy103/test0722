@@ -345,3 +345,15 @@ def test_client_retries_timeouts():
     with pytest.raises(requests.exceptions.HTTPError):
         JQuantsClient(api_key="k", session=Bad(), sleep=waits.append).get_all("/x")
     assert waits == [5, 10]   # 401 はやり直さない
+
+
+# ---------- ルールごとの効き目の分析
+def test_analysis_runs_and_formats(ds):
+    from kamioka.analysis import format_analysis, run_analysis
+    a = run_analysis(ds, date(2024, 1, 4), date(2025, 3, 31), lot=1)
+    assert {"項目", "IC平均", "t値"} <= set(a["ic"].columns)
+    assert len(a["exclusions"]) == 4
+    ab = a["ablation"]
+    assert ab["既定との差"].iloc[0] == 0 and len(ab) > 20
+    text = format_analysis(a)
+    assert "採点項目の予測力" in text and "1つずつ外したとき" in text

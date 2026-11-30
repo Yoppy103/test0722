@@ -52,6 +52,7 @@ def metrics_table(cols: dict[str, dict]) -> str:
             ("シャープレシオ", lambda m: _m(m, "sharpe", "{:.2f}")),
             ("最大ドローダウン", lambda m: _m(m, "max_drawdown_pct")),
             ("TOPIX最大下落", lambda m: _m(m, "topix_max_drawdown_pct")),
+            ("平均の投資比率", lambda m: _m(m, "exposure_pct", "{:.0f}%")),
             ("銘柄数(うち期末保有)", lambda m: f"{m.get('positions', 0)}({m.get('positions', 0) - m.get('closed', 0)})"),
             ("勝率", lambda m: _m(m, "win_rate_pct", "{:.0f}%")),
             ("損益比", lambda m: _m(m, "payoff", "{:.2f}")),

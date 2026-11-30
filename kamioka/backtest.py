@@ -59,6 +59,7 @@ def metrics(res: Result, topix: pd.Series) -> dict:
         "win_rate_pct": len(wins) / len(rets) * 100 if len(rets) else np.nan,
         "payoff": float(wins.mean() / -losses.mean()) if len(wins) and len(losses) and losses.mean() < 0 else np.nan,
         "avg_return_pct": float(rets.mean()) if len(rets) else np.nan,
+        "exposure_pct": float((1 - res.cash / eq).mean() * 100) if res.cash is not None and len(res.cash) else np.nan,
         "turnover": float(tr["invested"].sum() / eq.mean() / years) if len(tr) else 0.0,
         "skipped_lot": res.skipped_lot,
         "exit_reasons": _counts(tr["exit_reason"]) if len(tr) else {},

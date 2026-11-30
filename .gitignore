@@ -61,3 +61,7 @@ stock_predictor/config.toml
 !kamioka/data/*.json
 data/*.db
 kamioka/data/*.db
+data/analysis/
+data/backtest/
+data/jquants_cache/
+.env

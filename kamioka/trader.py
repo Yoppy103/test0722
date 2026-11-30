@@ -72,6 +72,7 @@ class Result:
     regime: pd.Series
     skipped_lot: int
     params: Params
+    cash: pd.Series | None = None
 
     def trades_frame(self) -> pd.DataFrame:
         rows = []
@@ -134,7 +135,7 @@ class Trader:
         done: list[Position] = []
         pending_buys: list[tuple[str, float, dict]] = []
         pending_sells: dict[str, str] = {}
-        equity_curve = {}
+        equity_curve, cash_curve = {}, {}
         skipped_lot = 0
         watch = self._watchlists(dates) if p.use_watchlist else None
         prev_regime = None
@@ -211,7 +212,7 @@ class Trader:
                         if cash >= amt:   # 2・3回目は現金の余裕分を使ってよい(#33 の目的)
                             buy(pos, d, px, pos.tranche_shares, f"buy{pos.tranches + 1}")
                             pos.tranches += 1
-                if reg_prev != rg.WAR and l <= pos.stop:   # #31 戦時は損切りしない
+                if p.use_stop and reg_prev != rg.WAR and l <= pos.stop:   # #31 戦時は損切りしない
                     sell(pos, d, min(o, pos.stop) * (1 - self.slip), pos.shares, "stop_loss")
                     continue
                 levels = self._tp_levels(pos, d, reg_prev)
@@ -263,6 +264,7 @@ class Trader:
                     n_open += 1
 
             equity_curve[d] = cash + sum(ps.shares * _last(C, d, ps.code) for ps in open_pos.values())
+            cash_curve[d] = cash
             prev_regime = reg
 
         # 期末: 保有は時価評価(売却したことにはしない)
@@ -271,7 +273,7 @@ class Trader:
             pos.realized += pos.shares * _last(C, last, pos.code) * (1 - self.fee)
             pos.exit_reason = "open_at_end"
         return Result(pd.Series(equity_curve), done + list(open_pos.values()),
-                      regime.reindex(dates), skipped_lot, p)
+                      regime.reindex(dates), skipped_lot, p, cash=pd.Series(cash_curve))
 
     def _event_tomorrow(self, d: date) -> bool:
         if not self.ds.events:

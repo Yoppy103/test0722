@@ -125,6 +125,7 @@ class Params:
     add2: float = -0.08                 # #23
     add3: float = -0.15
     stop_from_add3: float = -0.10       # #30
+    use_stop: bool = True               # 分析用: 損切りを使わない版と比べる
     tp_normal: tuple = (0.25, 0.50, 0.75)  # #26
     tp_war: tuple = (0.50, 1.00, 1.50)     # #27
     tp1_early: float = 0.20             # #29, #37 1段目の前倒し
