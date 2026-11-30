@@ -183,10 +183,11 @@ def test_walk_forward_split_and_report(ds, tmp_path):
     assert rep.train[1] < rep.test[0]
     assert len(rep.tuning) == 16
     assert set(rep.ablation) == {"none", "trend", "full"}
+    assert rep.train_default["end"] == str(rep.train[1]) and rep.train_tuned["start"] == str(rep.train[0])
     from kamioka.report import write_backtest
     path = write_backtest(rep, str(tmp_path))
     text = path.read_text(encoding="utf-8")
-    assert "検証期間" in text and "本人+仮説" in text
+    assert "検証期間" in text and "本人+仮説" in text and "調整期間(in-sample)との比較" in text
     assert (tmp_path / "trades_default.csv").exists()
 
 

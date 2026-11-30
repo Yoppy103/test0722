@@ -96,13 +96,13 @@ python -m kamioka setup        # 初回だけ
 python -m kamioka fetch-data --start 2023-05-01          # 1年のバックテストに要る約2年半分(約16分)
 python -m kamioka score --date 2026-11-27 --csv ranking.csv
 python -m kamioka score --show-excluded --limit 100      # 除外された銘柄も理由付きで
-python -m kamioka backtest --start 2025-11-28 --end 2026-11-27 --out data/backtest
-python -m kamioka backtest --start 2018-11-28 --lot 1    # 約8年(取得に約1時間、メモリ数GB)
+python -m kamioka backtest --lot 1                       # 直近3年: 前半2年で調整、後半1年で検証
+python -m kamioka backtest --years 8 --lot 1             # 約8年(取得に約1時間、メモリ数GB)
 ```
 
-バックテストは期間の前半2/3(1年なら8か月)で閾値の候補を総当たりし、後半で「本人の比重どおりの既定値」と
+バックテストは期間の前半2/3(既定の3年なら2年)で閾値の候補を総当たりし、後半で「本人の比重どおりの既定値」と
 「調整後の値」を新しい資金で一度だけ実行して TOPIX と比べます。地合い判定の有無(なし / 指数トレンドのみ /
-全部入り)の比較、売却理由、点数とリターンの順位相関も `data/backtest/backtest_report.md` に出ます。
+全部入り)の比較、調整期間と検証期間の成績の比較(過学習の確認)、売却理由、点数とリターンの順位相関も `data/backtest/backtest_report.md` に出ます。
 
 任意の入力: `--macro`(date,usdjpy,us10y,vix の CSV。#42 の為替・金利補正とVIX)、`--events`(FOMC・日銀・
 雇用統計・CPI の日付。#21)。無い場合はその補正をかけません。

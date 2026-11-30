@@ -109,6 +109,8 @@ class Report:
     ablation: dict
     default_result: Result
     tuned_result: Result
+    train_default: dict | None = None   # 調整期間(in-sample)の成績。検証期間と比べて過学習を見る
+    train_tuned: dict | None = None
 
 
 def split_dates(ds: Dataset, start: date, end: date, train_frac: float) -> tuple[tuple[date, date], tuple[date, date]]:
@@ -125,7 +127,7 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
     base = base or Params()
     (tr0, tr1), (te0, te1) = split_dates(ds, start, end, train_frac)
     rows, cache = [], {}
-    best, best_val = base, -np.inf
+    best, best_val, best_m, base_m = base, -np.inf, None, None
     for p in grid(base):
         key = (p.strict_200,)   # 採点の結果が変わる閾値だけ再計算する
         if key not in cache:
@@ -138,13 +140,18 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
         if progress:
             progress(rows[-1])
         # 取引がほとんど無い組は「何もしない」ので、下げ相場で良く見えてしまう。最低件数を求める
+        if p == base:
+            base_m = m
         if val == val and (m.get("positions") or 0) >= min_trades and val > best_val:
-            best, best_val = p, val
+            best, best_val, best_m = p, val, m
     full = lambda p: cache.get((p.strict_200,))  # noqa: E731  採点は全期間で一度だけ計算して使い回す
     default_res = run(ds, base, te0, te1, capital, lot, scores=full(base))
     tuned_res = run(ds, best, te0, te1, capital, lot, scores=full(best))
     ablation = {"full": metrics(default_res, ds.topix)}
     for mode in ("none", "trend"):
         ablation[mode] = metrics(run(ds, base, te0, te1, capital, lot, regime_mode=mode), ds.topix)
+    if base_m is None:
+        base_m = metrics(run(ds, base, tr0, tr1, capital, lot, scores=full(base)), ds.topix)
     return Report((tr0, tr1), (te0, te1), pd.DataFrame(rows), best, metrics(default_res, ds.topix),
-                  metrics(tuned_res, ds.topix), ablation, default_res, tuned_res)
+                  metrics(tuned_res, ds.topix), ablation, default_res, tuned_res,
+                  train_default=base_m, train_tuned=best_m or base_m)

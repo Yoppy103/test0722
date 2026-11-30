@@ -71,8 +71,13 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
     md = [
         "# 上岡ルール バックテスト結果", "",
         f"調整期間 {rep.train[0]}〜{rep.train[1]} / 検証期間 {rep.test[0]}〜{rep.test[1]}", "",
-        "## 検証期間の成績", "",
+        "## 検証期間(out-of-sample)の成績", "",
+        "閾値を決めるのに使っていない期間です。判断にはこちらを使います。", "",
         metrics_table({"本人比重(既定値)": rep.test_default, "調整後": rep.test_tuned}), "",
+        "## 調整期間(in-sample)との比較", "",
+        "調整期間だけ良く、検証期間で大きく落ちる場合は、閾値がその期間に合わせすぎ(過学習)の疑いがあります。", "",
+        metrics_table({"調整期間・本人比重": rep.train_default or {}, "調整期間・調整後": rep.train_tuned or {},
+                       "検証期間・本人比重": rep.test_default, "検証期間・調整後": rep.test_tuned}), "",
         f"調整後の閾値: 候補の点数 {best.min_score} 点以上、2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}、"
         f"200日線割れ除外の強化 {'あり' if best.strict_200 else 'なし'}", "",
         "## 地合い判定の効果(検証期間・既定値)", "",
@@ -87,6 +92,8 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
         f"42件のうち {HONIN} {_count(HONIN)}件、{HONIN_KASETSU} {_count(HONIN_KASETSU)}件、{KASETSU} {_count(KASETSU)}件。", "",
         rules_table(), "",
         "## 注意", "",
+        *(["- 検証期間が1年未満です。季節性(ハロウィン・夏枯れ)や12か月の時間切れを確かめるには短すぎます。"]
+          if rep.test_default.get("days", 0) < 240 else []),
         "- 期末に保有中の銘柄は時価で評価しています(売却したことにはしていません)。",
         "- 信用評価損益率は J-Quants に無いため、戦時は TOPIX の直近高値からの下落率(−15%)で判定しています。",
         "- 手数料・滑りは片道0.1%ずつ。税金は引いていません。",

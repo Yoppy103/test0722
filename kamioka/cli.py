@@ -143,9 +143,10 @@ def _add_trading_commands(sub):
     s.add_argument("--show-excluded", action="store_true", help="除外条件で落ちた銘柄も理由付きで表示")
     _add_data_args(s)
     b = sub.add_parser("backtest", help="前半で閾値を調整し、後半で検証するバックテスト")
-    b.add_argument("--start", help="バックテスト開始日(既定: 終了日の1年前)")
+    b.add_argument("--start", help="バックテスト開始日(既定: 終了日の --years 年前)")
+    b.add_argument("--years", type=float, default=3, help="期間の長さ(年)。既定3年 = 前半2年で調整・後半1年で検証")
     b.add_argument("--end", help="終了日(既定: データの最終日)")
-    b.add_argument("--train-frac", type=float, default=2 / 3, help="調整期間の割合(既定 2/3 = 1年なら前半8か月)")
+    b.add_argument("--train-frac", type=float, default=2 / 3, help="調整期間の割合(既定 2/3 = 3年なら前半2年)")
     b.add_argument("--capital", type=float, default=10_000_000)
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
@@ -207,13 +208,18 @@ def _trading(args) -> int:
         from . import backtest as bt
         end = date.fromisoformat(args.end) if args.end else None
         start = date.fromisoformat(args.start) if args.start else None
+        if start is None and not args.synthetic:
+            start = (end or date.today()) - timedelta(days=int(365 * args.years))
         ds = _dataset(args, start, end)
         end = end or ds.dates[-1]
-        start = start or end - timedelta(days=365)
+        start = start or end - timedelta(days=int(365 * args.years))
+        start = max(start, ds.dates[0])
         rep = bt.walk_forward(ds, start, end, Params(), args.train_frac, args.capital, args.lot,
                               progress=_progress)
         path = report.write_backtest(rep, args.out)
-        print(report.metrics_table({"本人比重(既定値)": rep.test_default, "調整後": rep.test_tuned}))
+        print(f"調整期間(in-sample) {rep.train[0]}〜{rep.train[1]} / 検証期間(out-of-sample) {rep.test[0]}〜{rep.test[1]}")
+        print(report.metrics_table({"調整期間・調整後": rep.train_tuned, "検証期間・本人比重": rep.test_default,
+                                    "検証期間・調整後": rep.test_tuned}))
         print(f"\n詳細: {path}")
         print(report.DISCLAIMER)
         return 0
