@@ -131,3 +131,13 @@ python3 -m kamioka paper
   `fills.csv`(約定)、`trades.csv`(銘柄ごとの損益)、`equity.csv`(資産と TOPIX の推移)。
 - J-Quants の当日分は夕方に出るので、平日の夜に実行してください。
 - 始め直すときは `python3 -m kamioka paper --reset`。
+
+### GitHub Actions で毎日自動実行する
+
+`.github/workflows/kamioka-paper.yml` が平日 20:00(日本時間)に `paper` を実行します(main に入っている必要があります)。
+
+1. リポジトリの Settings → Secrets and variables → Actions → New repository secret で、名前 `JQUANTS_API_KEY`、値に J-Quants の APIキーを登録
+2. Actions → 「上岡ルール 仮想売買(毎日)」→ Run workflow で一度手動実行(初回はデータ取得に時間がかかります)
+3. 結果は実行画面の Summary と、`paper-results` ブランチの `report.md` / `history/` で見られます
+
+記録は `paper-results` ブランチに積み上がり、次回はそこから続きます。Mac で `paper` を実行した記録とは別物です。
