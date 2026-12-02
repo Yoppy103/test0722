@@ -1,0 +1,497 @@
+{
+ "extracted_by": "claude-in-chrome",
+ "extracted_at": "2026-11-16",
+ "note": "YouTubeの自動字幕から抽出。誤変換を含む可能性がある。quote は短い引用のみ。",
+ "sources": [
+  {
+   "video_id": "lLV9tdyr0B0",
+   "title": "９割の投資家が間違っている！上岡式トレード手法10選",
+   "published_at": "2026-07-08"
+  },
+  {
+   "video_id": "EqbbOcC6mGA",
+   "title": "たった１つの手法だけを使ったシンプルな投資戦略と具体的なトレードステップを解説",
+   "published_at": "2026-08-26"
+  },
+  {
+   "video_id": "0jbNwN_ht74",
+   "title": "株式投資で勝つのは簡単です！ルールと条件を10億投資家が伝授",
+   "published_at": "2026-06-03"
+  }
+ ],
+ "evidence": [
+  {
+   "key": "C-15:12",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 912,
+   "end_sec": 974,
+   "summary": "テクニカルを優先して見る。ファンダメンタルは当然見るが優先順位は下。エントリー点はテクニカルで決める",
+   "quote": "優先順位としてテクニカルを見てます"
+  },
+  {
+   "key": "A-9:49",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 589,
+   "end_sec": 606,
+   "summary": "テクニカル分析を重視し、ファンダメンタルは見るべき点を押さえる",
+   "quote": ""
+  },
+  {
+   "key": "C-8:23",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 503,
+   "end_sec": 511,
+   "summary": "チャート、ボリンジャーバンド、信用倍率などのテクニカル指標を読む力",
+   "quote": ""
+  },
+  {
+   "key": "C-15:24",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 924,
+   "end_sec": 933,
+   "summary": "移動平均線・RSIなど客観的データに基づいて判断する",
+   "quote": "客観的なデータに基づく判断"
+  },
+  {
+   "key": "C-16:30",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 990,
+   "end_sec": 1030,
+   "summary": "買う前に利確・損切り・下落時の対応(損切り/保有/分割買い)を決めておく",
+   "quote": "買う前にどこで利益を確定してどこで損切りするか"
+  },
+  {
+   "key": "B-7:50",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 470,
+   "end_sec": 478,
+   "summary": "利確のタイミングと損切りラインを事前に考え、複数シナリオを用意する",
+   "quote": ""
+  },
+  {
+   "key": "B-13:00",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 780,
+   "end_sec": 788,
+   "summary": "高値から入る場合はエントリー時に損切りラインを決める",
+   "quote": ""
+  },
+  {
+   "key": "A-11:44",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 704,
+   "end_sec": 718,
+   "summary": "チャートは確率論でパターン認識し、勝ちやすいパターンでエントリーする",
+   "quote": "確率論でパターン認識をして"
+  },
+  {
+   "key": "A-11:05",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 665,
+   "end_sec": 696,
+   "summary": "季節性(11月買い→1・2月高値、7・8月夏枯れ、3・9月配当権利、円安・円高で動く銘柄)を知る。約80%で機能するパターンがあると発言",
+   "quote": "80%近くの確率で機能するパターン"
+  },
+  {
+   "key": "B-11:28",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 688,
+   "end_sec": 696,
+   "summary": "打診から入り、建玉を操作しながら波に乗る",
+   "quote": ""
+  },
+  {
+   "key": "B-12:21",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 741,
+   "end_sec": 773,
+   "summary": "1回の投資にかける資金量と最大ポジションを事前に決める。打診の額を決めておく",
+   "quote": ""
+  },
+  {
+   "key": "B-11:20",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 680,
+   "end_sec": 688,
+   "summary": "リスクを定量化し、1回のトレードで失ってよい額を決める",
+   "quote": "1回のトレードで失っていい額を決める"
+  },
+  {
+   "key": "B-13:08",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 788,
+   "end_sec": 796,
+   "summary": "リスクリワード(期待値)を確認してから投資判断する",
+   "quote": ""
+  },
+  {
+   "key": "A-10:22",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 622,
+   "end_sec": 629,
+   "summary": "一点集中しない、時間を分散する。損切りは耐える場面とダメな場面を判断する",
+   "quote": ""
+  },
+  {
+   "key": "B-10:54",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 654,
+   "end_sec": 671,
+   "summary": "一点集中投資は外れたときに打ち手を失う",
+   "quote": ""
+  },
+  {
+   "key": "B-11:11",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 671,
+   "end_sec": 680,
+   "summary": "下落が通常の調整で終わるか大暴落につながるかを見定める",
+   "quote": ""
+  },
+  {
+   "key": "C-10:36",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 636,
+   "end_sec": 665,
+   "summary": "上昇相場で周囲につられた飛びつき買い(高値掴み)は避ける",
+   "quote": ""
+  },
+  {
+   "key": "C-9:57",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 597,
+   "end_sec": 636,
+   "summary": "暴落時(例:20%下落)の恐怖による投げ売りは致命的なミス。暴落を想定して事前準備する",
+   "quote": ""
+  },
+  {
+   "key": "A-14:37",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 877,
+   "end_sec": 923,
+   "summary": "半年〜1年ごとにポートフォリオを見直し、旬のセクターに集中する(商社→鉄鋼→電線→バリューの例)",
+   "quote": ""
+  },
+  {
+   "key": "A-8:06",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 486,
+   "end_sec": 505,
+   "summary": "米金利、FOMC、実質金利、ドル円など経済全体を見る",
+   "quote": ""
+  },
+  {
+   "key": "C-6:50",
+   "video_id": "0jbNwN_ht74",
+   "start_sec": 410,
+   "end_sec": 417,
+   "summary": "株式では信用取引はやらない方がよい(ハイリスク・ハイリターンのため)",
+   "quote": ""
+  },
+  {
+   "key": "B-13:16",
+   "video_id": "EqbbOcC6mGA",
+   "start_sec": 796,
+   "end_sec": 926,
+   "summary": "高ボラ相場では信用を使ってもよい。常時使うのは不可。初心者にはつなぎ売り(ヘッジ)を推奨",
+   "quote": ""
+  },
+  {
+   "key": "A-10:29",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 629,
+   "end_sec": 648,
+   "summary": "信用取引は勝つべきタイミングで使うから生きる",
+   "quote": ""
+  },
+  {
+   "key": "A-5:12",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 312,
+   "end_sec": 370,
+   "summary": "失敗トレードを記録し、そこから自分のルールを作る",
+   "quote": "失敗記録をちゃんとつける"
+  },
+  {
+   "key": "A-8:34",
+   "video_id": "lLV9tdyr0B0",
+   "start_sec": 514,
+   "end_sec": 523,
+   "summary": "撮影は5月と発言(公開は7月)。公開日と撮影日にずれがある",
+   "quote": ""
+  }
+ ],
+ "rules": [
+  {
+   "category": "銘柄選定",
+   "statement": "テクニカルを優先し、エントリー点はテクニカルで決める。ファンダメンタルは確認するが優先度は下",
+   "evidence": [
+    "C-15:12",
+    "A-9:49"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "総合点でテクニカルの重みをファンダメンタルより高くする",
+     "params": {
+      "weight_technical": 0.35,
+      "weight_fundamental": 0.2
+     }
+    }
+   ]
+  },
+  {
+   "category": "エントリー",
+   "statement": "チャート・移動平均線・RSIなど客観的な指標で判断する(ほかにボリンジャーバンド、信用倍率)",
+   "evidence": [
+    "C-15:24",
+    "C-8:23"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "移動平均・RSI・ボリンジャーバンドで採点する",
+     "params": {}
+    }
+   ]
+  },
+  {
+   "category": "損切り",
+   "statement": "買う前に利確・損切り・下落時の対応(損切り/保有/分割買い)を決める",
+   "evidence": [
+    "C-16:30",
+    "B-7:50",
+    "B-13:00"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "約定時に損切り・利確価格を固定し、保有中に変更しない",
+     "params": {
+      "stop_atr_mult": null,
+      "take_profit_atr_mult": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "エントリー",
+   "statement": "チャートは確率論でパターン認識し、勝ちやすいパターンでのみ入る",
+   "evidence": [
+    "A-11:44"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "パターン別の過去勝率を計算し、閾値以上のパターンだけ採用",
+     "params": {
+      "min_win_rate": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "相場観",
+   "statement": "季節性を使う(11月買い→翌1・2月高値、7・8月夏枯れ、3・9月配当権利、為替感応)",
+   "evidence": [
+    "A-11:05"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "月別の加減点(11月エントリー加点、7・8月新規抑制)。『約80%』は検証対象",
+     "params": {
+      "month_bonus": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "資金管理",
+   "statement": "打診買いから入り、建玉を増やしながら波に乗る",
+   "evidence": [
+    "B-11:28",
+    "B-12:21"
+   ],
+   "conflict": false,
+   "note": "『縦玉の逆創作』は自動字幕の誤変換の可能性。建玉操作の具体的な方法は要確認",
+   "hypotheses": [
+    {
+     "description": "初回は上限の1/3で建て、条件を満たせば追加",
+     "params": {
+      "initial_fraction": 0.33,
+      "add_on_drop_pct": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "資金管理",
+   "statement": "ポジションの大きさと上限、1回の取引で失ってよい額を事前に決める",
+   "evidence": [
+    "B-12:21",
+    "B-11:20"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "1取引の許容損失を資金の一定割合に固定し、そこから株数を決める",
+     "params": {
+      "risk_per_trade_pct": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "エントリー",
+   "statement": "リスクリワード(期待値)を確認してから入る",
+   "evidence": [
+    "B-13:08"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "想定利幅÷想定損失が閾値以上のときだけ買う",
+     "params": {
+      "min_reward_risk": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "資金管理",
+   "statement": "一点集中しない。時間も分散して買う",
+   "evidence": [
+    "A-10:22",
+    "B-10:54"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "最大5銘柄、1銘柄20%まで、同業種2銘柄まで",
+     "params": {
+      "max_positions": 5,
+      "max_weight": 0.2,
+      "max_per_sector": 2
+     }
+    }
+   ]
+  },
+  {
+   "category": "相場観",
+   "statement": "下落が通常の調整か大暴落の入口かを見極める",
+   "evidence": [
+    "B-11:11"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "TOPIXの200日線・25日線の向きで弱気判定時は新規買いを止める",
+     "params": {}
+    }
+   ]
+  },
+  {
+   "category": "エントリー",
+   "statement": "上昇相場での飛びつき買い(高値掴み)を避ける",
+   "evidence": [
+    "C-10:36"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "25日線からの上方乖離が閾値以上の銘柄は買わない",
+     "params": {
+      "max_ma25_gap_pct": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "心構え",
+   "statement": "暴落時に恐怖で投げ売りしない。暴落を前提に事前準備する",
+   "evidence": [
+    "C-9:57"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "損切りは事前に決めた価格でのみ行い、急落そのものを売り理由にしない",
+     "params": {}
+    }
+   ]
+  },
+  {
+   "category": "銘柄選定",
+   "statement": "半年〜1年ごとにポートフォリオを見直し、旬のセクターに集中する",
+   "evidence": [
+    "A-14:37"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "過去6か月の業種別相対強度が上位の業種に絞り、半年ごとに見直す",
+     "params": {
+      "lookback_months": 6,
+      "top_sectors": null
+     }
+    }
+   ]
+  },
+  {
+   "category": "相場観",
+   "statement": "米金利・FOMC・実質金利・ドル円など経済全体を見る",
+   "evidence": [
+    "A-8:06"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "相場環境判定の入力にドル円と米10年金利を加える",
+     "params": {}
+    }
+   ]
+  },
+  {
+   "category": "資金管理",
+   "statement": "信用取引の扱い",
+   "evidence": [
+    "C-6:50",
+    "B-13:16",
+    "A-10:29"
+   ],
+   "conflict": true,
+   "note": "6月動画は『やらない方がよい』、7・8月動画は『チャンスのときだけ使う、初心者はつなぎ売り』。本システムは現物のみのため対象外",
+   "hypotheses": []
+  },
+  {
+   "category": "心構え",
+   "statement": "失敗トレードを記録し、そこから自分のルールを作る",
+   "evidence": [
+    "A-5:12"
+   ],
+   "conflict": false,
+   "note": "",
+   "hypotheses": [
+    {
+     "description": "仮想売買の売却理由と損失を記録し、定期的に見直す",
+     "params": {}
+    }
+   ]
+  }
+ ],
+ "mentions": []
+}

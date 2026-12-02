@@ -1,0 +1,91 @@
+# 上岡ルールの仮想売買を毎日自動で実行する。
+# - 平日 20:00(日本時間)に自動実行。「Actions」→「上岡ルール 仮想売買(毎日)」→「Run workflow」で手動でも実行できる
+# - 仮想売買の記録(data/paper)は paper-results ブランチに保存し、次回に引き継ぐ。最新の結果は paper-results の report.md
+# - 事前に Settings → Secrets and variables → Actions に JQUANTS_API_KEY を登録しておく
+name: 上岡ルール 仮想売買(毎日)
+
+on:
+  schedule:
+    - cron: "0 11 * * 1-5"   # UTC 11:00 = 日本時間 20:00(月〜金)。GitHub 側の混雑で数十分遅れることがある
+  workflow_dispatch:
+
+permissions:
+  contents: write   # paper-results ブランチに記録を保存するため
+
+concurrency:
+  group: kamioka-paper
+  cancel-in-progress: false
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: stock_predictor/requirements.txt
+
+      - name: パッケージのインストール
+        run: pip install -r stock_predictor/requirements.txt
+
+      # J-Quants から取ったデータを次回に使い回す(2回目以降は速い)
+      - name: 取得済みデータの復元
+        uses: actions/cache@v4
+        with:
+          path: data/jquants_cache
+          key: jquants-${{ github.run_id }}
+          restore-keys: jquants-
+
+      - name: これまでの仮想売買の記録を復元(paper-results ブランチ)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth=1 origin paper-results; then
+            git worktree add -B paper-results data/paper FETCH_HEAD
+          else
+            echo "記録がまだないので、今回から始めます。"
+            git worktree add --orphan -b paper-results data/paper
+          fi
+
+      - name: APIキーの確認
+        env:
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+        run: |
+          if [ -z "$JQUANTS_API_KEY" ]; then
+            echo "::error::Secret JQUANTS_API_KEY が登録されていません。Settings → Secrets and variables → Actions で登録してください。"
+            exit 1
+          fi
+          python -m kamioka check
+
+      - name: 仮想売買
+        env:
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+        run: python -m kamioka paper --out data/paper
+
+      - name: 結果をこの画面に表示
+        if: always()
+        run: |
+          if [ -f data/paper/report.md ]; then
+            cat data/paper/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "レポートが作られませんでした。上の「仮想売買」のログを確認してください。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 記録を paper-results ブランチに保存
+        run: |
+          cd data/paper
+          git add -A
+          if git diff --cached --quiet; then
+            echo "新しい営業日のデータがないため、記録の変更はありません(休日など)。"
+            exit 0
+          fi
+          git commit -q -m "仮想売買 $(ls history | sort | tail -1 | sed 's/\.md$//')"
+          for i in 1 2 3 4; do
+            git push origin paper-results && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

@@ -53,3 +53,16 @@ saved_images/*.jpeg
 # 一時ファイル
 *.tmp
 *.temp 
+# stock_predictor
+stock_predictor/data/*.db
+stock_predictor/data/prices/
+stock_predictor/config.toml
+# kamioka
+!kamioka/data/*.json
+data/*.db
+kamioka/data/*.db
+data/analysis/
+data/backtest/
+data/paper/
+data/jquants_cache/
+.env
