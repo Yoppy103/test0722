@@ -402,3 +402,9 @@ def test_paper_trading_daily_run(ds, tmp_path):
     assert len(res.positions) > 0
     text2, _ = run_paper(ds, cfg, out)          # 同じデータでたどり直しても記録は変わらない
     assert "⚠" not in text2
+
+
+def test_api_key_whitespace_is_stripped(monkeypatch):
+    from kamioka.jquants import JQuantsClient
+    monkeypatch.setenv("JQUANTS_API_KEY", " abcDEF123456789xyz\n")
+    assert JQuantsClient().api_key == "abcDEF123456789xyz"
