@@ -31,7 +31,8 @@ class JQuantsClient:
         if not api_key:
             from .envfile import load_env
             load_env()
-        self.api_key = api_key or os.environ.get("JQUANTS_API_KEY", "")
+        # 貼り付けで混ざった改行・空白・引用符を取り除く(GitHub の Secret に改行が入っていると送信できない)
+        self.api_key = "".join((api_key or os.environ.get("JQUANTS_API_KEY", "")).split()).strip("\"'")
         if not self.api_key:
             raise RuntimeError("APIキーがありません。python -m kamioka setup で入力してください")
         self.http = session or requests.Session()
