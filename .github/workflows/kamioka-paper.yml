@@ -1,12 +1,15 @@
 # 上岡ルールの仮想売買を毎日自動で実行する。
-# - 平日 20:00(日本時間)に自動実行。「Actions」→「上岡ルール 仮想売買(毎日)」→「Run workflow」で手動でも実行できる
+# - 平日 19:23(予備 22:47、日本時間)に自動実行。「Actions」→「上岡ルール 仮想売買(毎日)」→「Run workflow」で手動でも実行できる
 # - 仮想売買の記録(data/paper)は paper-results ブランチに保存し、次回に引き継ぐ。最新の結果は paper-results の report.md
 # - 事前に Settings → Secrets and variables → Actions に JQUANTS_API_KEY を登録しておく
 name: 上岡ルール 仮想売買(毎日)
 
 on:
   schedule:
-    - cron: "0 11 * * 1-5"   # UTC 11:00 = 日本時間 20:00(月〜金)。GitHub 側の混雑で数十分遅れることがある
+    # GitHub の定時実行は混雑で遅れたり飛ばされたりする(特に毎時0分)。0分を避け、予備を1回入れる。
+    # 2回とも動いても、新しい営業日のデータがなければ記録は変わらない
+    - cron: "23 10 * * 1-5"   # UTC 10:23 = 日本時間 19:23(月〜金)
+    - cron: "47 13 * * 1-5"   # UTC 13:47 = 日本時間 22:47(予備)
   workflow_dispatch:
 
 permissions:

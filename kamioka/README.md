@@ -134,7 +134,7 @@ python3 -m kamioka paper
 
 ### GitHub Actions で毎日自動実行する
 
-`.github/workflows/kamioka-paper.yml` が平日 20:00(日本時間)に `paper` を実行します(main に入っている必要があります)。
+`.github/workflows/kamioka-paper.yml` が平日 19:23(予備 22:47、日本時間)に `paper` を実行します(main に入っている必要があります)。
 
 1. リポジトリの Settings → Secrets and variables → Actions → New repository secret で、名前 `JQUANTS_API_KEY`、値に J-Quants の APIキーを登録
 2. Actions → 「上岡ルール 仮想売買(毎日)」→ Run workflow で一度手動実行(初回はデータ取得に時間がかかります)
