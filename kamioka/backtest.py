@@ -32,7 +32,14 @@ GRID_WIDE = {    # 分散拡大版: 毎日の上位N と 同時保有の上限 �
     "top_n_daily": [5, 10, 20],
     "max_positions": [40, 60, 80],
 }
-GRIDS = {"default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE}
+GRID_RETUNE = {  # 再調整: 本人の数値(3増・3分割・利確+50%前後・現金2〜3割・1銘柄5%)は固定し、[仮説]の閾値だけを動かす
+    "top_n_daily": [5, 10, 20],             # 毎日の候補数(#9 の代わり)
+    "max_positions": [60, 100],             # 同時保有(本人は約120銘柄)
+    "add2,add3": [(-0.08, -0.15), (-0.10, -0.20)],   # #23 買い増しの下落幅
+    "stop_from_add3": [-0.10, -0.15],       # #30 3回目からの損切り幅
+    "min_rr": [0.5, 1.0],                   # #20 リスクリワードの下限
+}
+GRIDS = {"default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
 
 
 def metrics(res: Result, topix: pd.Series) -> dict:
@@ -145,7 +152,8 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
         m = metrics(run(ds, p, tr0, tr1, capital, lot, scores=cache[key]), ds.topix)
         val = m.get("excess_annual_pct", np.nan)
         rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "max_positions": p.max_positions,
-                     "add2": p.add2, "add3": p.add3, "strict_200": p.strict_200,
+                     "add2": p.add2, "add3": p.add3, "stop_from_add3": p.stop_from_add3, "min_rr": p.min_rr,
+                     "strict_200": p.strict_200,
                      "excess_annual_pct": val, "max_drawdown_pct": m.get("max_drawdown_pct"),
                      "positions": m.get("positions")})
         if progress:

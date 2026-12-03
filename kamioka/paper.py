@@ -57,8 +57,10 @@ class PaperConfig:
         return Params(**{k: v for k, v in kw.items() if k in Params.__dataclass_fields__})
 
 
-def init_config(out: Path, start: date, version: str, capital: float, lot: int) -> PaperConfig:
-    cfg = PaperConfig(start, version, capital, lot, preset(version).as_dict())
+def init_config(out: Path, start: date, version: str, capital: float, lot: int,
+                params: dict | None = None) -> PaperConfig:
+    """params を渡すと(backtest の best_params.json など)、版の既定値の代わりにその閾値で始める。"""
+    cfg = PaperConfig(start, version, capital, lot, {**preset(version).as_dict(), **(params or {})})
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.json").write_text(cfg.to_json(), encoding="utf-8")
     return cfg

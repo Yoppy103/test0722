@@ -408,3 +408,24 @@ def test_api_key_whitespace_is_stripped(monkeypatch):
     from kamioka.jquants import JQuantsClient
     monkeypatch.setenv("JQUANTS_API_KEY", " abcDEF123456789xyz\n")
     assert JQuantsClient().api_key == "abcDEF123456789xyz"
+
+
+def test_retune_grid_and_best_params(ds, tmp_path):
+    import json
+    from pathlib import Path
+    from kamioka.paper import PaperConfig, init_config
+    from kamioka.report import write_backtest
+    from kamioka.spec import preset
+    base = preset("wide").with_(grid_name="retune")
+    assert len(list(bt.grid(base))) == 48
+    for p in bt.grid(base):      # 本人の数値は動かさない
+        assert p.max_position == 0.05 and p.cash_min == 0.20 and p.tp_normal == (0.25, 0.50, 0.75)
+    small = {"top_n_daily": [10], "max_positions": [60, 100]}
+    bt.GRIDS["tiny"] = small
+    rep = bt.walk_forward(ds, date(2024, 1, 4), date(2025, 6, 30), preset("wide").with_(grid_name="tiny"), lot=1)
+    write_backtest(rep, str(tmp_path))
+    best = json.loads((Path(tmp_path) / "best_params.json").read_text(encoding="utf-8"))
+    assert best["max_positions"] in (60, 100)
+    cfg = init_config(Path(tmp_path) / "paper", date(2024, 6, 3), "wide", 1e7, 1, best)
+    assert PaperConfig.load(Path(tmp_path) / "paper" / "config.json").to_params().max_positions == best["max_positions"]
+    del bt.GRIDS["tiny"]
