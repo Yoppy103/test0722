@@ -39,7 +39,8 @@ GRID_RETUNE = {  # 再調整: 本人の数値(3増・3分割・利確+50%前後�
     "stop_from_add3": [-0.10, -0.15],       # #30 3回目からの損切り幅
     "min_rr": [0.5, 1.0],                   # #20 リスクリワードの下限
 }
-GRIDS = {"default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
+GRIDS = {"none": {},   # 調整しない(既定値だけ。年ごとの成績を早く見たいとき)
+         "default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
 
 
 def metrics(res: Result, topix: pd.Series) -> dict:
@@ -128,6 +129,8 @@ class Report:
     tuned_result: Result
     train_default: dict | None = None   # 調整期間(in-sample)の成績。検証期間と比べて過学習を見る
     train_tuned: dict | None = None
+    yearly: pd.DataFrame | None = None  # 既定値で全期間を通して運用したときの1年ごとの成績
+    full_result: Result | None = None
 
 
 def split_dates(ds: Dataset, start: date, end: date, train_frac: float) -> tuple[tuple[date, date], tuple[date, date]]:
@@ -171,6 +174,32 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
         ablation[mode] = metrics(run(ds, base, te0, te1, capital, lot, regime_mode=mode), ds.topix)
     if base_m is None:
         base_m = metrics(run(ds, base, tr0, tr1, capital, lot, scores=full(base)), ds.topix)
+    full_res = run(ds, base, tr0, te1, capital, lot, scores=full(base))
     return Report((tr0, tr1), (te0, te1), pd.DataFrame(rows), best, metrics(default_res, ds.topix),
                   metrics(tuned_res, ds.topix), ablation, default_res, tuned_res,
-                  train_default=base_m, train_tuned=best_m or base_m)
+                  train_default=base_m, train_tuned=best_m or base_m,
+                  yearly=yearly_returns(full_res.equity, ds.topix, te0), full_result=full_res)
+
+
+def yearly_returns(eq: pd.Series, topix: pd.Series, test_start=None) -> pd.DataFrame:
+    """全期間を通して運用した資産を、開始日から1年ずつに区切ったリターン(TOPIX と比較)。"""
+    if eq.empty:
+        return pd.DataFrame()
+    idx = pd.to_datetime(pd.Index(eq.index))
+    e = pd.Series(eq.values, index=idx)
+    t = topix.copy()
+    t.index = pd.to_datetime(pd.Index(t.index))
+    t = t.reindex(idx).ffill()
+    rows, s = [], idx[0]
+    while s < idx[-1]:
+        nxt = s + pd.DateOffset(years=1)
+        seg = idx[(idx >= s) & (idx <= nxt)]
+        if len(seg) < 20:
+            break
+        a, b = seg[0], seg[-1]
+        r, tr = e[b] / e[a] - 1, t[b] / t[a] - 1
+        part = "検証" if test_start is not None and a.date() >= test_start else "調整"
+        rows.append({"期間": f"{a.date()}〜{b.date()}", "区分": part, "リターン%": round(r * 100, 1),
+                     "TOPIX%": round(tr * 100, 1), "差%": round((r - tr) * 100, 1)})
+        s = seg[-1]
+    return pd.DataFrame(rows)

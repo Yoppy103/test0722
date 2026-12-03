@@ -429,3 +429,14 @@ def test_retune_grid_and_best_params(ds, tmp_path):
     cfg = init_config(Path(tmp_path) / "paper", date(2024, 6, 3), "wide", 1e7, 1, best)
     assert PaperConfig.load(Path(tmp_path) / "paper" / "config.json").to_params().max_positions == best["max_positions"]
     del bt.GRIDS["tiny"]
+
+
+def test_yearly_returns_in_report(ds, tmp_path):
+    from kamioka.spec import preset
+    from kamioka.report import write_backtest
+    rep = bt.walk_forward(ds, date(2023, 1, 4), date(2025, 12, 30), preset("wide").with_(grid_name="none"), lot=1)
+    assert len(rep.tuning) == 1
+    y = rep.yearly
+    assert len(y) >= 2 and set(y["区分"]) == {"調整", "検証"}
+    text = write_backtest(rep, str(tmp_path)).read_text(encoding="utf-8")
+    assert "1年ごとの成績" in text

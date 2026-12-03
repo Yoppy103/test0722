@@ -152,7 +152,7 @@ def _add_trading_commands(sub):
     b.add_argument("--out", default="data/backtest")
     b.add_argument("--version", choices=["all", "both", "current", "improved", "wide"], default="all",
                    help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版")
-    b.add_argument("--grid", choices=["default", "topn", "wide", "retune"],
+    b.add_argument("--grid", choices=["none", "default", "topn", "wide", "retune"],
                    help="調整期間で総当たりする閾値の組(既定: 版ごと)。retune = 仮説の閾値を広く再調整(48通り)")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
