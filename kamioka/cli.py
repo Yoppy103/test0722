@@ -152,6 +152,8 @@ def _add_trading_commands(sub):
     b.add_argument("--out", default="data/backtest")
     b.add_argument("--version", choices=["all", "both", "current", "improved", "wide"], default="all",
                    help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版")
+    b.add_argument("--grid", choices=["default", "topn", "wide", "retune"],
+                   help="調整期間で総当たりする閾値の組(既定: 版ごと)。retune = 仮説の閾値を広く再調整(48通り)")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
     a.add_argument("--years", type=float, default=3)
@@ -166,6 +168,7 @@ def _add_trading_commands(sub):
     pp.add_argument("--capital", type=float, default=10_000_000, help="初回だけ有効。仮想の元手")
     pp.add_argument("--lot", type=int, default=1, help="初回だけ有効。売買単位(既定1株=単元未満株)")
     pp.add_argument("--start", help="初回だけ有効。開始日(既定: データの最終日)")
+    pp.add_argument("--params", help="初回だけ有効。backtest が出した best_params.json の閾値で始める")
     pp.add_argument("--reset", action="store_true", help="記録を消して、今日から始め直す")
     pp.add_argument("--out", default="data/paper")
     _add_data_args(pp)
@@ -195,7 +198,8 @@ def _progress(r: dict) -> None:
     ex = r.get("excess_annual_pct")
     ex = "—" if ex is None or ex != ex else f"{float(ex):+.1f}%"
     cand = f"毎日上位{r['top_n_daily']}銘柄" if r.get("top_n_daily") else f"候補{r['min_score']}点以上"
-    print(f"  調整: {cand} / 2回目{r['add2']:+.0%}・3回目{r['add3']:+.0%} → TOPIX超過(年率){ex}・銘柄数{r['positions']}",
+    print(f"  調整: {cand}・保有上限{r.get('max_positions')} / 2回目{r['add2']:+.0%}・3回目{r['add3']:+.0%}"
+          f"・損切り{r.get('stop_from_add3', 0):+.0%}・RR{r.get('min_rr')} → TOPIX超過(年率){ex}・銘柄数{r['positions']}",
           file=sys.stderr)
 
 
@@ -237,7 +241,8 @@ def _trading(args) -> int:
         reps = {}
         for name in names:
             print(f"--- {VERSIONS[name]}", file=sys.stderr)
-            reps[name] = bt.walk_forward(ds, start, end, preset(name), args.train_frac, args.capital, args.lot,
+            base = preset(name).with_(grid_name=args.grid) if args.grid else preset(name)
+            reps[name] = bt.walk_forward(ds, start, end, base, args.train_frac, args.capital, args.lot,
                                          progress=_progress)
             report.write_backtest(reps[name], f"{args.out}/{name}")
         rep = next(iter(reps.values()))
@@ -286,7 +291,8 @@ def _paper(args) -> int:
     if cfg is None:
         start = start or ds.dates[-1]
         start = min(d for d in ds.dates if d >= start) if any(d >= start for d in ds.dates) else ds.dates[-1]
-        cfg = init_config(out, start, args.version, args.capital, args.lot)
+        extra = json.loads(Path(args.params).read_text(encoding="utf-8")) if args.params else None
+        cfg = init_config(out, start, args.version, args.capital, args.lot, extra)
         print(f"仮想売買を {start} から始めます(設定を {cfg_path} に保存。以後は毎日同じ設定で続きます)。", file=sys.stderr)
     text, _ = run_paper(ds, cfg, out)
     print(text)

@@ -80,7 +80,8 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
         metrics_table({"調整期間・本人比重": rep.train_default or {}, "調整期間・調整後": rep.train_tuned or {},
                        "検証期間・本人比重": rep.test_default, "検証期間・調整後": rep.test_tuned}), "",
         f"調整後の閾値: {'毎日の上位 %d 銘柄' % best.top_n_daily if best.top_n_daily else '候補の点数 %g 点以上' % best.min_score}、"
-        f"2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}・同時保有 最大{best.max_positions}銘柄", "",
+        f"2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}・損切り 3回目から{best.stop_from_add3:+.0%}・"
+        f"リスクリワード {best.min_rr:g}以上・同時保有 最大{best.max_positions}銘柄", "",
         "## 地合い判定の効果(検証期間・既定値)", "",
         metrics_table({"判定なし": rep.ablation["none"], "指数トレンドのみ": rep.ablation["trend"],
                        "全部入り": rep.ablation["full"]}), "",
@@ -103,6 +104,8 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
     ]
     path = out / "backtest_report.md"
     path.write_text("\n".join(md), encoding="utf-8")
+    (out / "best_params.json").write_text(json.dumps(best.as_dict(), ensure_ascii=False, indent=1, default=list),
+                                          encoding="utf-8")
     rep.default_result.trades_frame().to_csv(out / "trades_default.csv", index=False)
     rep.tuned_result.trades_frame().to_csv(out / "trades_tuned.csv", index=False)
     pd.DataFrame({"default": rep.default_result.equity, "tuned": rep.tuned_result.equity}).to_csv(out / "equity.csv")
