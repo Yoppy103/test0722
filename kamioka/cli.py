@@ -150,9 +150,9 @@ def _add_trading_commands(sub):
     b.add_argument("--capital", type=float, default=10_000_000)
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
-    b.add_argument("--version", choices=["all", "both", "current", "improved", "wide"], default="all",
+    b.add_argument("--version", choices=["all", "both", "current", "improved", "wide", "focus"], default="all",
                    help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版")
-    b.add_argument("--grid", choices=["none", "default", "topn", "wide", "retune"],
+    b.add_argument("--grid", choices=["none", "default", "topn", "wide", "retune", "focus"],
                    help="調整期間で総当たりする閾値の組(既定: 版ごと)。retune = 仮説の閾値を広く再調整(48通り)")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
@@ -163,7 +163,7 @@ def _add_trading_commands(sub):
     a.add_argument("--out", default="data/analysis/rule_analysis.md")
     _add_data_args(a)
     pp = sub.add_parser("paper", help="毎日の仮想売買: 最新データで推奨・明日の注文・保有・損益・TOPIX比較を出す")
-    pp.add_argument("--version", choices=["wide", "improved", "current"], default="wide",
+    pp.add_argument("--version", choices=["wide", "focus", "improved", "current"], default="wide",
                     help="初回だけ有効。どの版で仮想売買するか(既定: 分散拡大版)")
     pp.add_argument("--capital", type=float, default=10_000_000, help="初回だけ有効。仮想の元手")
     pp.add_argument("--lot", type=int, default=1, help="初回だけ有効。売買単位(既定1株=単元未満株)")

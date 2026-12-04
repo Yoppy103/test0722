@@ -440,3 +440,17 @@ def test_yearly_returns_in_report(ds, tmp_path):
     assert len(y) >= 2 and set(y["区分"]) == {"調整", "検証"}
     text = write_backtest(rep, str(tmp_path)).read_text(encoding="utf-8")
     assert "1年ごとの成績" in text
+
+
+def test_focus_preset_catalysts_and_concentration(ds):
+    from kamioka.spec import preset
+    p = preset("focus")
+    assert p.max_position == 0.10 and p.max_positions == 20 and p.w_rev == 10 and p.w_breakout == 10
+    sc = compute(ds, p)
+    assert "Rev" in sc.parts and "Brk" in sc.parts
+    assert float(sc.parts["Brk"].max().max()) in (0.0, 10.0)
+    assert float(sc.raw_total.max().max()) <= 100 + 1e-3
+    from kamioka.trader import Trader
+    t = Trader(ds, sc, p, capital=1e7, lot=1)
+    assert abs(t._budget(1e7) - 1e6) < 1          # 1銘柄10%(1回の損失2%以内)
+    assert len(list(bt.grid(p))) == 24

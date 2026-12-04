@@ -18,8 +18,8 @@ from . import regime as rg
 from .dataset import Dataset
 from .spec import DOMESTIC_SECTORS, EXPORT_SECTORS, Params
 
-COMPONENTS = ["P52w", "M", "R", "Sseason", "G25", "B", "T200", "Cmargin", "K3", "V", "Isector"]
-TIMING, TECHNICAL, STOCK = ["P52w", "M", "R", "Sseason"], ["G25", "B", "T200", "Cmargin"], ["K3", "V", "Isector"]
+COMPONENTS = ["P52w", "M", "R", "Sseason", "G25", "B", "T200", "Cmargin", "K3", "V", "Isector", "Rev", "Brk"]
+TIMING, TECHNICAL, STOCK = ["P52w", "M", "R", "Sseason", "Rev", "Brk"], ["G25", "B", "T200", "Cmargin"], ["K3", "V", "Isector"]
 EXCLUSIONS = {
     "turnover": "#6 売買代金1億円未満",
     "listed": "#7 上場250営業日未満",
@@ -62,11 +62,26 @@ def _asof_panel(events: pd.DataFrame, value_cols: list[str], dates: pd.Index, co
     return out
 
 
+def _event_window(ev: pd.DataFrame, dates, codes, days: int) -> pd.DataFrame:
+    """開示の翌営業日から days 営業日のあいだ True。"""
+    out = pd.DataFrame(False, index=dates, columns=codes)
+    if ev is None or ev.empty:
+        return out
+    idx = pd.Index(dates)
+    for r in ev.itertuples(index=False):
+        if r.code not in out.columns:
+            continue
+        i = idx.searchsorted(r.disc_date, side="right")   # 開示日の翌営業日から(先読みしない)
+        if i < len(idx):
+            out.iloc[i:i + days, out.columns.get_loc(r.code)] = True
+    return out
+
+
 def fundamentals_events(fins: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """開示ごとに 3増の数(#1)、会社予想の増収増益(#3)、予想EPS・BPS を計算する。"""
     if fins is None or fins.empty:
         e = pd.DataFrame(columns=["code", "disc_date"])
-        return e.assign(k3=[], fcst_up=[]), e.assign(f_eps=[]), e.assign(bps=[])
+        return e.assign(k3=[], fcst_up=[], rev=[]), e.assign(f_eps=[]), e.assign(bps=[])
     f = fins.copy()
     for c in ("sales", "op", "div_ann", "f_sales", "f_op", "f_eps", "f_div_ann", "eps", "bps"):
         f[c] = pd.to_numeric(f[c], errors="coerce")
@@ -96,6 +111,14 @@ def fundamentals_events(fins: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame,
                        and pd.notna(r.f_op) and pd.notna(base_o) and r.f_op > base_o)
         rows.append((r.code, r.disc_date, k3, fcst_up))
     ev = pd.DataFrame(rows, columns=["code", "disc_date", "k3", "fcst_up"])
+    # 会社予想(営業利益)の修正: 同じ決算期の予想が前回の開示から何%変わったか
+    fo = f.dropna(subset=["f_op"]).sort_values("disc_date")
+    fo = fo[fo["f_op"] > 0]
+    fo["prev"] = fo.groupby(["code", "fy_end"])["f_op"].shift(1)
+    ev["rev"] = np.nan
+    if len(fo):
+        rv = fo.dropna(subset=["prev"]).assign(rev=lambda x: x["f_op"] / x["prev"] - 1)[["code", "disc_date", "rev"]]
+        ev = pd.concat([ev, rv.assign(k3=np.nan, fcst_up=np.nan)], ignore_index=True)
     # 予想EPS・BPS は業績修正などで更新されるので、値のある最新の開示を使う
     fe = f.dropna(subset=["f_eps"])[["code", "disc_date", "f_eps"]]
     bp = f.dropna(subset=["bps"])[["code", "disc_date", "bps"]]
@@ -169,8 +192,10 @@ def compute(ds: Dataset, p: Params, regime_mode: str = "full") -> Scores:
 
     # --- 決算(#1 3増、#3 会社予想、#2 割安)
     ev, fe, bp = fundamentals_events(ds.fins)
-    k3 = _asof_panel(ev, ["k3", "fcst_up"], dates, codes, "disc_date")
+    k3 = _asof_panel(ev[ev["k3"].notna() | ev["fcst_up"].notna()] if "rev" in ev else ev,
+                     ["k3", "fcst_up"], dates, codes, "disc_date")
     k3_cnt, fcst_up = k3["k3"], k3["fcst_up"]
+    rev_up = _event_window(ev[(ev["rev"] >= p.rev_min)] if "rev" in ev else ev.iloc[0:0], dates, codes, p.rev_days)
     f_eps = _asof_panel(fe, ["f_eps"], dates, codes, "disc_date")["f_eps"]
     bps = _asof_panel(bp, ["bps"], dates, codes, "disc_date")["bps"]
     per = (c / f_eps).where(f_eps > 0)
@@ -244,10 +269,16 @@ def compute(ds: Dataset, p: Params, regime_mode: str = "full") -> Scores:
             v = (v - pen.astype(float) * p.rate_penalty).clip(lower=0)
     parts["V"] = v                                                                         # #2
     parts["Isector"] = isec                                                                # #5
+    # きっかけ [仮説]: 上方修正、底値圏からの75日線上抜け(うねりの転換)
+    parts["Rev"] = rev_up.astype(float) * p.w_rev
+    low_recent = (p52 <= p.breakout_p52).astype(float).rolling(60, min_periods=1).max() > 0
+    cross75 = (c > sma75) & (c.shift(1) <= sma75.shift(1))
+    recent_cross = cross75.astype(float).rolling(p.breakout_days, min_periods=1).max() > 0
+    parts["Brk"] = (low_recent & recent_cross & (c > sma75) & (sma25 > sma25.shift(5))).astype(float) * p.w_breakout
 
     raw_total = sum(parts[k].fillna(0) for k in COMPONENTS)
     w_sum = (p.w_p52 + p.w_market + p.w_reversal + p.w_season + p.w_dev25 + p.w_boll + p.w_t200 + p.w_margin
-             + p.w_k3 + p.w_value + p.w_sector)
+             + p.w_k3 + p.w_value + p.w_sector + p.w_rev + p.w_breakout)
     if w_sum > 0 and abs(w_sum - 100) > 1e-9:   # 配点を変えても満点を100点にそろえる
         raw_total = raw_total * (100 / w_sum)
     raw_total = raw_total.where(c.notna())

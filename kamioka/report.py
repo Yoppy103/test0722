@@ -11,7 +11,7 @@ from .scoring import COMPONENTS
 from .spec import HONIN, HONIN_KASETSU, KASETSU, RULES, rules_table
 
 LABELS = {"P52w": "底値圏", "M": "局面", "R": "反転", "Sseason": "季節", "G25": "25日乖離", "B": "ボリンジャー",
-          "T200": "200日線", "Cmargin": "信用倍率", "K3": "3増", "V": "割安", "Isector": "業種"}
+          "T200": "200日線", "Cmargin": "信用倍率", "K3": "3増", "V": "割安", "Isector": "業種", "Rev": "上方修正", "Brk": "うねり転換"}
 
 DISCLAIMER = "※ 研究・検証用です。投資助言ではありません。閾値の多くはAIの仮説で、バックテストで調整する前提です。"
 
@@ -130,7 +130,7 @@ def _has_tabulate() -> bool:
         return False
 
 
-VERSION_LABEL = {"current": "現行版", "improved": "改善版", "wide": "分散拡大版"}
+VERSION_LABEL = {"current": "現行版", "improved": "改善版", "wide": "分散拡大版", "focus": "集中版"}
 
 
 def compare_table(reps: dict) -> str:
