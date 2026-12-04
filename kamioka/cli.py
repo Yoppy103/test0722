@@ -119,7 +119,7 @@ def main(argv=None) -> int:
 
 
 # ---------------------------------------------------------------- 採点・バックテスト(第2・3段階)
-TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze", "paper")
+TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze", "paper", "mentions")
 
 
 def _add_data_args(p):
@@ -172,6 +172,10 @@ def _add_trading_commands(sub):
     pp.add_argument("--reset", action="store_true", help="記録を消して、今日から始め直す")
     pp.add_argument("--out", default="data/paper")
     _add_data_args(pp)
+    mn = sub.add_parser("mentions", help="動画で挙げた銘柄を翌営業日に買って持った場合の成績(TOPIX・オルカン比較)")
+    mn.add_argument("--input", default="kamioka/data/mentions.csv", help="date,code,name,video_id の CSV")
+    mn.add_argument("--out", default="data/mentions")
+    mn.add_argument("--cache", default="data/jquants_cache")
 
 
 def _dataset(args, start=None, end=None):
@@ -212,6 +216,13 @@ def _trading(args) -> int:
     if args.cmd == "fetch-data":
         ds = _dataset(args, date.fromisoformat(args.start), date.fromisoformat(args.end))
         print(f"{len(ds.codes)} 銘柄 × {len(ds.dates)} 営業日 / 決算 {len(ds.fins)} 件 / 信用残 {len(ds.margin)} 件")
+        return 0
+    if args.cmd == "mentions":
+        from pathlib import Path
+        from . import mentions
+        from .jquants_data import JQuantsLoader
+        loader = JQuantsLoader(cache_dir=args.cache, log=lambda m: print(m, file=sys.stderr))
+        print(mentions.run(Path(args.input), Path(args.out), loader, log=lambda m: print(m, file=sys.stderr)))
         return 0
     if args.cmd == "score":
         from .scoring import compute

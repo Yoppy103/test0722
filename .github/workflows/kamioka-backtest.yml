@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "版(wide = 分散拡大版 / all = 3版を比較)"
+        description: "版(wide = 分散拡大版 / all = 3版を比較 / mentions = 動画で挙げた銘柄の検証)"
         required: false
         default: "wide"
       grid:
@@ -62,6 +62,10 @@ jobs:
           IN_YEARS: ${{ inputs.years }}
         run: |
           mkdir -p data
+          if [ "$IN_VERSION" = "mentions" ]; then
+            python -m kamioka mentions --out data/backtest 2>&1 | tee data/backtest-log.txt
+            exit "${PIPESTATUS[0]}"
+          fi
           args=(--lot 1 --out data/backtest --version "${IN_VERSION:-wide}" --years "${IN_YEARS:-3}")
           [ -n "$IN_GRID" ] && args+=(--grid "$IN_GRID")
           python -m kamioka backtest "${args[@]}" 2>&1 | tee data/backtest-log.txt
@@ -69,7 +73,9 @@ jobs:
       - name: 結果をこの画面に表示
         if: always()
         run: |
-          if [ -f data/backtest/comparison.md ]; then
+          if [ -f data/backtest/mentions_report.md ]; then
+            cat data/backtest/mentions_report.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f data/backtest/comparison.md ]; then
             cat data/backtest/comparison.md >> "$GITHUB_STEP_SUMMARY"
             for f in data/backtest/*/backtest_report.md; do echo; cat "$f"; done >> "$GITHUB_STEP_SUMMARY"
           else
