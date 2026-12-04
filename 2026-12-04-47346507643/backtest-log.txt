@@ -1,0 +1,1 @@
+kamioka/data/mentions.csv がないので、銘柄一覧(listings.csv)だけ保存しました。
