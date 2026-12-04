@@ -26,7 +26,7 @@ from .trader import Trader
 
 LABELS = {"P52w": "底値圏 #8#11", "M": "相場の局面 #37-41", "R": "反転の兆し #12", "Sseason": "季節性 #18",
           "G25": "25日線乖離 #13", "B": "ボリンジャー #10", "T200": "200日線の向き #14", "Cmargin": "信用倍率 #17",
-          "K3": "3増 #1", "V": "割安 #2", "Isector": "業種の強さ #5"}
+          "K3": "3増 #1", "V": "割安 #2", "Isector": "業種の強さ #5", "Rev": "上方修正 [仮説]", "Brk": "うねり転換 [仮説]"}
 CROSS_SECTION = [k for k in COMPONENTS if k not in ("M", "Sseason")]
 
 
@@ -137,6 +137,8 @@ def ablation(ds: Dataset, sc: Scores, base: Params, start: date, end: date, capi
     """既定の設定から1つずつ外して、全期間の成績がどう変わるか。"""
     variants: list[tuple[str, Scores, Params]] = [("既定(42ルールすべて)", sc, base)]
     for k in COMPONENTS:
+        if k not in sc.parts or not float(sc.parts[k].max().max() or 0):
+            continue   # 配点0の項目(きっかけ等)は外しても同じなので飛ばす
         note = "(局面による売買の切替も止める)" if k == "M" else ""
         variants.append((f"採点から外す: {LABELS[k]}{note}", _with(sc, drop_part=k), base))
     for k in EXCLUSIONS:

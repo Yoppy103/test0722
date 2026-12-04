@@ -39,7 +39,14 @@ GRID_RETUNE = {  # 再調整: 本人の数値(3増・3分割・利確+50%前後�
     "stop_from_add3": [-0.10, -0.15],       # #30 3回目からの損切り幅
     "min_rr": [0.5, 1.0],                   # #20 リスクリワードの下限
 }
-GRIDS = {"default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
+GRID_FOCUS = {   # 集中版: きっかけの点数 × 集中度 × 毎日の候補数 × 戦時の予算
+    "w_rev,w_breakout": [(0, 0), (10, 10)],
+    "max_positions,max_position,max_trade_loss": [(60, 0.05, 0.01), (20, 0.10, 0.02), (12, 0.15, 0.03)],
+    "top_n_daily": [3, 10],
+    "war_budget_mult": [1.0, 2.0],
+}
+GRIDS = {"none": {}, "focus": GRID_FOCUS,   # 調整しない(既定値だけ。年ごとの成績を早く見たいとき)
+         "default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
 
 
 def metrics(res: Result, topix: pd.Series) -> dict:
@@ -128,6 +135,12 @@ class Report:
     tuned_result: Result
     train_default: dict | None = None   # 調整期間(in-sample)の成績。検証期間と比べて過学習を見る
     train_tuned: dict | None = None
+    yearly: pd.DataFrame | None = None  # 既定値で全期間を通して運用したときの1年ごとの成績
+    full_result: Result | None = None
+
+
+def _score_key(p: Params) -> tuple:
+    return (p.strict_200, p.w_rev, p.w_breakout)
 
 
 def split_dates(ds: Dataset, start: date, end: date, train_frac: float) -> tuple[tuple[date, date], tuple[date, date]]:
@@ -146,13 +159,14 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
     rows, cache = [], {}
     best, best_val, best_m, base_m = base, -np.inf, None, None
     for p in grid(base):
-        key = (p.strict_200,)   # 採点の結果が変わる閾値だけ再計算する
+        key = _score_key(p)   # 採点の結果が変わる閾値だけ再計算する
         if key not in cache:
             cache[key] = scoring.compute(ds, p)
         m = metrics(run(ds, p, tr0, tr1, capital, lot, scores=cache[key]), ds.topix)
         val = m.get("excess_annual_pct", np.nan)
         rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "max_positions": p.max_positions,
                      "add2": p.add2, "add3": p.add3, "stop_from_add3": p.stop_from_add3, "min_rr": p.min_rr,
+                     "w_rev": p.w_rev, "max_position": p.max_position, "war_budget_mult": p.war_budget_mult,
                      "strict_200": p.strict_200,
                      "excess_annual_pct": val, "max_drawdown_pct": m.get("max_drawdown_pct"),
                      "positions": m.get("positions")})
@@ -163,7 +177,7 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
             base_m = m
         if val == val and (m.get("positions") or 0) >= min_trades and val > best_val:
             best, best_val, best_m = p, val, m
-    full = lambda p: cache.get((p.strict_200,))  # noqa: E731  採点は全期間で一度だけ計算して使い回す
+    full = lambda p: cache.get(_score_key(p))  # noqa: E731  採点は全期間で一度だけ計算して使い回す
     default_res = run(ds, base, te0, te1, capital, lot, scores=full(base))
     tuned_res = run(ds, best, te0, te1, capital, lot, scores=full(best))
     ablation = {"full": metrics(default_res, ds.topix)}
@@ -171,6 +185,32 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
         ablation[mode] = metrics(run(ds, base, te0, te1, capital, lot, regime_mode=mode), ds.topix)
     if base_m is None:
         base_m = metrics(run(ds, base, tr0, tr1, capital, lot, scores=full(base)), ds.topix)
+    full_res = run(ds, base, tr0, te1, capital, lot, scores=full(base))
     return Report((tr0, tr1), (te0, te1), pd.DataFrame(rows), best, metrics(default_res, ds.topix),
                   metrics(tuned_res, ds.topix), ablation, default_res, tuned_res,
-                  train_default=base_m, train_tuned=best_m or base_m)
+                  train_default=base_m, train_tuned=best_m or base_m,
+                  yearly=yearly_returns(full_res.equity, ds.topix, te0), full_result=full_res)
+
+
+def yearly_returns(eq: pd.Series, topix: pd.Series, test_start=None) -> pd.DataFrame:
+    """全期間を通して運用した資産を、開始日から1年ずつに区切ったリターン(TOPIX と比較)。"""
+    if eq.empty:
+        return pd.DataFrame()
+    idx = pd.to_datetime(pd.Index(eq.index))
+    e = pd.Series(eq.values, index=idx)
+    t = topix.copy()
+    t.index = pd.to_datetime(pd.Index(t.index))
+    t = t.reindex(idx).ffill()
+    rows, s = [], idx[0]
+    while s < idx[-1]:
+        nxt = s + pd.DateOffset(years=1)
+        seg = idx[(idx >= s) & (idx <= nxt)]
+        if len(seg) < 20:
+            break
+        a, b = seg[0], seg[-1]
+        r, tr = e[b] / e[a] - 1, t[b] / t[a] - 1
+        part = "検証" if test_start is not None and a.date() >= test_start else "調整"
+        rows.append({"期間": f"{a.date()}〜{b.date()}", "区分": part, "リターン%": round(r * 100, 1),
+                     "TOPIX%": round(tr * 100, 1), "差%": round((r - tr) * 100, 1)})
+        s = seg[-1]
+    return pd.DataFrame(rows)

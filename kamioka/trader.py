@@ -180,6 +180,8 @@ class Trader:
                 equity = cash + sum(ps.shares * _last(C, d, ps.code) for ps in open_pos.values())
                 px = o * (1 + self.slip)
                 tranche_budget = self._budget(equity) / 3
+                if reg_prev == rg.WAR:   # 暴落時は集中して買う [仮説](既定は1倍)
+                    tranche_budget *= p.war_budget_mult
                 shares = int(tranche_budget // (px * self.lot)) * self.lot
                 if shares == 0:
                     skipped_lot += 1
@@ -262,7 +264,7 @@ class Trader:
                         continue
                     if self.risk_reward(C.at[d, code], hi52.at[d, code], reg == rg.WAR) < p.min_rr:   # #20
                         continue
-                    parts = {k: _num(sc.parts[k].at[d, code]) for k in COMPONENTS}
+                    parts = {k: _num(sc.parts[k].at[d, code]) for k in COMPONENTS if k in sc.parts}
                     if p.top_n_daily and accepted >= p.top_n_daily:
                         break
                     pending_buys.append((code, float(score), parts))

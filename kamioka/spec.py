@@ -103,6 +103,12 @@ class Params:
     w_k3: float = 10
     w_value: float = 5
     w_sector: float = 5
+    w_rev: float = 0                    # [仮説] きっかけ: 会社予想(営業利益)の上方修正から60営業日以内
+    w_breakout: float = 0               # [仮説] きっかけ: 底値圏から75日線を上抜け(うねりの転換)
+    rev_min: float = 0.05               # 上方修正とみなす幅(+5%以上)
+    rev_days: int = 60
+    breakout_p52: float = 0.35          # 直近60営業日に52週レンジの下から35%以内にいた
+    breakout_days: int = 10             # 75日線を上抜けてから10営業日以内
     # --- 採点の閾値
     p52_full: float = 0.20              # #11 p ≤ 0.20 で満点
     p52_zero: float = 0.50              # p = 0.50 で 0
@@ -140,6 +146,7 @@ class Params:
     sector_by_value: bool = False       # 業種の上限を「保有の時価」で数える(False は1銘柄=5%として数える)
     grid_name: str = ""                 # 調整期間で総当たりする候補の組(backtest.GRIDS)。空なら版に応じて自動
     max_trade_loss: float = 0.01        # #35
+    war_budget_mult: float = 1.0        # [仮説] 戦時に買う銘柄の予算を何倍にするか(本人: 暴落時に集中して買う)
     near_ma200: float = 0.03            # #39 200日線付近 = ±3%
     use_watchlist: bool = True          # #4
     watchlist_size: int = 100
@@ -158,6 +165,7 @@ class Params:
 VERSIONS = {
     "current": "現行版(仕様書どおり。本人の比重5:3:2、70点以上)",
     "improved": "改善版(2026-11-30 分析にもとづく: 上位10銘柄・監視リスト300・割安/業種を重視・仮説ルール緩和)",
+    "focus": "集中版(分散拡大版 + きっかけ(上方修正・うねり転換)の点数、20銘柄・1銘柄10%、戦時は予算2倍。1銘柄5%の本人ルールは破る)",
     "wide": "分散拡大版(改善版 + 同時保有20→60銘柄・業種上限を時価で計算。現金比率20%と1銘柄5%は本人ルールのまま)",
 }
 
@@ -180,6 +188,10 @@ def preset(name: str) -> Params:
         # 20銘柄では最大でも約3割しか投資されない。本人は100銘柄以上に分散しているので、銘柄数を増やして
         # 現金を働かせる [仮説]。1銘柄5%(#34)、現金20%(#33)、1回1%の損失上限(#35)は変えない。
         return preset("improved").with_(max_positions=60, sector_by_value=True, grid_name="wide")
+    if name == "focus":
+        # 本人の「目利き・タイミング・ここぞの集中」を再現する試み [仮説]。比較用で、#34(1銘柄5%)と#35(1回1%)を緩める
+        return preset("wide").with_(w_rev=10, w_breakout=10, top_n_daily=5, max_positions=20, max_position=0.10,
+                                    max_trade_loss=0.02, war_budget_mult=2.0, grid_name="focus")
     raise ValueError(f"unknown version: {name}")
 
 

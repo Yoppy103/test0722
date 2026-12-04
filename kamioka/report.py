@@ -11,7 +11,7 @@ from .scoring import COMPONENTS
 from .spec import HONIN, HONIN_KASETSU, KASETSU, RULES, rules_table
 
 LABELS = {"P52w": "底値圏", "M": "局面", "R": "反転", "Sseason": "季節", "G25": "25日乖離", "B": "ボリンジャー",
-          "T200": "200日線", "Cmargin": "信用倍率", "K3": "3増", "V": "割安", "Isector": "業種"}
+          "T200": "200日線", "Cmargin": "信用倍率", "K3": "3増", "V": "割安", "Isector": "業種", "Rev": "上方修正", "Brk": "うねり転換"}
 
 DISCLAIMER = "※ 研究・検証用です。投資助言ではありません。閾値の多くはAIの仮説で、バックテストで調整する前提です。"
 
@@ -82,6 +82,10 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
         f"調整後の閾値: {'毎日の上位 %d 銘柄' % best.top_n_daily if best.top_n_daily else '候補の点数 %g 点以上' % best.min_score}、"
         f"2回目 {best.add2:+.0%}・3回目 {best.add3:+.0%}・損切り 3回目から{best.stop_from_add3:+.0%}・"
         f"リスクリワード {best.min_rr:g}以上・同時保有 最大{best.max_positions}銘柄", "",
+        "## 1年ごとの成績(既定値で全期間を通して運用)", "",
+        "調整期間の年は、閾値を選ぶのに使った期間なので参考値です。", "",
+        (rep.yearly.to_markdown(index=False) if _has_tabulate() else rep.yearly.to_string(index=False))
+        if rep.yearly is not None and len(rep.yearly) else "—", "",
         "## 地合い判定の効果(検証期間・既定値)", "",
         metrics_table({"判定なし": rep.ablation["none"], "指数トレンドのみ": rep.ablation["trend"],
                        "全部入り": rep.ablation["full"]}), "",
@@ -109,6 +113,8 @@ def write_backtest(rep: Report, out_dir: str) -> Path:
     rep.default_result.trades_frame().to_csv(out / "trades_default.csv", index=False)
     rep.tuned_result.trades_frame().to_csv(out / "trades_tuned.csv", index=False)
     pd.DataFrame({"default": rep.default_result.equity, "tuned": rep.tuned_result.equity}).to_csv(out / "equity.csv")
+    if rep.full_result is not None:
+        rep.full_result.equity.rename("equity").to_csv(out / "equity_full.csv")
     return path
 
 
@@ -124,7 +130,7 @@ def _has_tabulate() -> bool:
         return False
 
 
-VERSION_LABEL = {"current": "現行版", "improved": "改善版", "wide": "分散拡大版"}
+VERSION_LABEL = {"current": "現行版", "improved": "改善版", "wide": "分散拡大版", "focus": "集中版"}
 
 
 def compare_table(reps: dict) -> str:
