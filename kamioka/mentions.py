@@ -98,9 +98,10 @@ def _f(v) -> str:
     return "—" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:+.1f}%"
 
 
-def summarize(t: pd.DataFrame, curves: dict[str, pd.Series], bench: dict[str, pd.Series], m: pd.DataFrame) -> str:
+def summarize(t: pd.DataFrame, curves: dict[str, pd.Series], bench: dict[str, pd.Series], m: pd.DataFrame,
+              label: str = "") -> str:
     ok = t[t["status"] == "ok"]
-    lines = ["# 上岡さんが動画で挙げた銘柄を、そのとき買っていたら", "",
+    lines = [f"# 上岡さんが動画で挙げた銘柄を、そのとき買っていたら{': ' + label if label else ''}", "",
              f"言及 {len(t)} 件(価格あり {len(ok)} 件・{ok['code'].nunique() if len(ok) else 0} 銘柄)/ "
              f"期間 {m['date'].min()} 〜 {m['date'].max()}", "",
              "買い方: 動画公開日の翌営業日の始値で買い、決めた期間後の終値で売る(手数料・税は考えない)。",
@@ -140,6 +141,11 @@ def summarize(t: pd.DataFrame, curves: dict[str, pd.Series], bench: dict[str, pd
     return "\n".join(lines)
 
 
+SUBSETS = [("紹介した銘柄(名前の前後に「銘柄」「〜つ目」がある)", lambda m: m["p"] >= 1),
+           ("話題の中心(1本の動画で2回以上出た)", lambda m: m["n"] >= 2),
+           ("名前が出た銘柄すべて", lambda m: m["n"] >= 1)]
+
+
 def run(mentions_path: Path, out: Path, loader, log=print) -> str:
     out.mkdir(parents=True, exist_ok=True)
     lst = loader.listings()
@@ -148,10 +154,13 @@ def run(mentions_path: Path, out: Path, loader, log=print) -> str:
         msg = f"{mentions_path} がないので、銘柄一覧(listings.csv)だけ保存しました。"
         (out / "mentions_report.md").write_text(msg, encoding="utf-8")
         return msg
-    m = load_mentions(mentions_path)
-    start = m["date"].min() - timedelta(days=10)
+    m_all = load_mentions(mentions_path)
+    for c in ("n", "p"):
+        if c not in m_all:
+            m_all[c] = 1
+    start = m_all["date"].min() - timedelta(days=10)
     end = date.today()
-    ds = loader.load(start, end, set(m["code"]))
+    ds = loader.load(start, end, set(m_all["code"]))
     opn, close = ds.open, ds.close
     bench = {"TOPIX": ds.topix}
     etf = _bars_one(loader, ACWI_ETF, start, end)
@@ -159,18 +168,26 @@ def run(mentions_path: Path, out: Path, loader, log=print) -> str:
         bench["オルカン"] = etf
     else:
         log("2559 の価格が取れなかったので、オルカンとの比較は省きます。")
-    t = per_mention(m, opn, close, bench)
-    t.to_csv(out / "mentions_trades.csv", index=False)
-    first = min(r for r in t.get("entry_date", pd.Series(dtype=object)).dropna()) if "entry_date" in t else None
-    curves = {}
-    for lab, n in HOLDS.items():
-        eq = copy_portfolio(m, opn, close, n)
-        if first is not None:
-            eq = eq.loc[first:]
-            eq = eq / eq.iloc[0]
-        curves[lab] = eq
-    pd.DataFrame(curves).to_csv(out / "mentions_equity.csv")
-    text = summarize(t, curves, bench, m)
+    t_all = per_mention(m_all, opn, close, bench)
+    t_all.to_csv(out / "mentions_trades.csv", index=False)
+    parts, eqs = [], {}
+    for label, cond in SUBSETS:
+        mask = cond(m_all).values
+        m, t = m_all[mask].reset_index(drop=True), t_all[mask].reset_index(drop=True)
+        if m.empty:
+            continue
+        first = t["entry_date"].dropna().min() if "entry_date" in t else None
+        curves = {}
+        for lab, n in HOLDS.items():
+            eq = copy_portfolio(m, opn, close, n)
+            if first is not None and not pd.isna(first):
+                eq = eq.loc[first:]
+                eq = eq / eq.iloc[0]
+            curves[lab] = eq
+            eqs[f"{label[:6]}_{lab}"] = eq
+        parts.append(summarize(t, curves, bench, m, label))
+    pd.DataFrame(eqs).to_csv(out / "mentions_equity.csv")
+    text = "\n\n".join(parts)
     (out / "mentions_report.md").write_text(text, encoding="utf-8")
     return text
 
