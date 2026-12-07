@@ -39,6 +39,8 @@ class Dataset:
     topix: pd.Series
     macro: Optional[pd.DataFrame] = None
     events: set = field(default_factory=set)
+    supply_rel: Optional[pd.DataFrame] = None     # 任意: 取引先の表(kamioka.supply)
+    foreign_close: Optional[pd.DataFrame] = None  # 任意: 海外の顧客と指数の終値(現地の日付)
 
     @property
     def dates(self) -> list[date]:
@@ -163,4 +165,5 @@ def prune_illiquid(ds: Dataset, min_turnover: float, start: Optional[date] = Non
     sub = {k: getattr(ds, k)[keep] for k in ("open", "high", "low", "close", "volume", "turnover")}
     fins = ds.fins[ds.fins["code"].isin(keep)] if len(ds.fins) else ds.fins
     margin = ds.margin[ds.margin["code"].isin(keep)] if len(ds.margin) else ds.margin
-    return Dataset(**sub, listings=ds.listings, fins=fins, margin=margin, topix=ds.topix, macro=ds.macro, events=ds.events)
+    return Dataset(**sub, listings=ds.listings, fins=fins, margin=margin, topix=ds.topix, macro=ds.macro, events=ds.events,
+                   supply_rel=ds.supply_rel, foreign_close=ds.foreign_close)

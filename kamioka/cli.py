@@ -119,7 +119,7 @@ def main(argv=None) -> int:
 
 
 # ---------------------------------------------------------------- 採点・バックテスト(第2・3段階)
-TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze", "paper", "mentions")
+TRADING_COMMANDS = ("spec", "fetch-data", "score", "backtest", "analyze", "paper", "mentions", "supply")
 
 
 def _add_data_args(p):
@@ -150,9 +150,10 @@ def _add_trading_commands(sub):
     b.add_argument("--capital", type=float, default=10_000_000)
     b.add_argument("--lot", type=int, default=100, help="売買単位(単元未満株で試すなら 1)")
     b.add_argument("--out", default="data/backtest")
-    b.add_argument("--version", choices=["all", "both", "current", "improved", "wide", "focus"], default="all",
-                   help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版")
-    b.add_argument("--grid", choices=["none", "default", "topn", "wide", "retune", "focus"],
+    b.add_argument("--version", choices=["all", "both", "current", "improved", "wide", "focus", "supply"], default="all",
+                   help="all = 現行版・改善版・分散拡大版を同じ期間で比べる(既定)。both = 現行版と改善版。"
+                        "supply = 分散拡大版とサプライチェーン版(取引先の加点あり)を比べ、イベント・スタディも出す")
+    b.add_argument("--grid", choices=["none", "default", "topn", "wide", "retune", "focus", "supply"],
                    help="調整期間で総当たりする閾値の組(既定: 版ごと)。retune = 仮説の閾値を広く再調整(48通り)")
     _add_data_args(b)
     a = sub.add_parser("analyze", help="ルールごとの効き目(採点項目・除外条件・売買ルール)を分析")
@@ -162,6 +163,12 @@ def _add_trading_commands(sub):
     a.add_argument("--lot", type=int, default=1)
     a.add_argument("--out", default="data/analysis/rule_analysis.md")
     _add_data_args(a)
+    sp = sub.add_parser("supply", help="サプライチェーン連動の検証: 大口顧客の良い知らせのあと、仕入先が TOPIX に勝ったか")
+    sp.add_argument("--years", type=float, default=3)
+    sp.add_argument("--end")
+    sp.add_argument("--train-frac", type=float, default=2 / 3)
+    sp.add_argument("--out", default="data/backtest/supply_study")
+    _add_data_args(sp)
     pp = sub.add_parser("paper", help="毎日の仮想売買: 最新データで推奨・明日の注文・保有・損益・TOPIX比較を出す")
     pp.add_argument("--version", choices=["wide", "focus", "improved", "current"], default="wide",
                     help="初回だけ有効。どの版で仮想売買するか(既定: 分散拡大版)")
@@ -195,7 +202,19 @@ def _dataset(args, start=None, end=None):
         ds.macro = load_macro(args.macro)
     if args.events:
         ds.events = load_events(args.events)
+    if getattr(args, "cmd", "") == "supply" or getattr(args, "version", "") == "supply":
+        _attach_supply(ds)
     return ds
+
+
+def _attach_supply(ds) -> None:
+    """取引先の表と、海外の顧客の株価(yfinance)を Dataset に付ける。"""
+    from . import supply
+    ds.supply_rel = supply.load_relations()
+    tick = supply.foreign_tickers(ds.supply_rel)
+    if tick and ds.dates:
+        ds.foreign_close = supply.fetch_foreign(tick, ds.dates[0], ds.dates[-1],
+                                                log=lambda m: print(m, file=sys.stderr))
 
 
 def _progress(r: dict) -> None:
@@ -248,11 +267,12 @@ def _trading(args) -> int:
         start = start or end - timedelta(days=int(365 * args.years))
         start = max(start, ds.dates[0])
         from .spec import VERSIONS, preset
-        names = {"all": ["current", "improved", "wide"], "both": ["current", "improved"]}.get(args.version, [args.version])
+        names = {"all": ["current", "improved", "wide"], "both": ["current", "improved"],
+                 "supply": ["wide", "supply"]}.get(args.version, [args.version])
         reps = {}
         for name in names:
             print(f"--- {VERSIONS[name]}", file=sys.stderr)
-            base = preset(name).with_(grid_name=args.grid) if args.grid else preset(name)
+            base = preset(name).with_(grid_name=args.grid) if args.grid and args.version != "supply" else preset(name)
             reps[name] = bt.walk_forward(ds, start, end, base, args.train_frac, args.capital, args.lot,
                                          progress=_progress)
             report.write_backtest(reps[name], f"{args.out}/{name}")
@@ -262,10 +282,22 @@ def _trading(args) -> int:
         print(table)
         path = report.write_comparison(reps, args.out)
         print(f"\n詳細: {path}")
+        if "supply" in reps:
+            print(_supply_study(ds, rep.train, rep.test, f"{args.out}/supply_study"))
         print(report.DISCLAIMER)
         return 0
     if args.cmd == "paper":
         return _paper(args)
+    if args.cmd == "supply":
+        from . import backtest as bt
+        end = date.fromisoformat(args.end) if args.end else None
+        start = None if args.synthetic else (end or date.today()) - timedelta(days=int(365 * args.years))
+        ds = _dataset(args, start, end)
+        end = end or ds.dates[-1]
+        start = max(start or end - timedelta(days=int(365 * args.years)), ds.dates[0])
+        train, test = bt.split_dates(ds, start, end, args.train_frac)
+        print(_supply_study(ds, train, test, args.out))
+        return 0
     if args.cmd == "analyze":
         from pathlib import Path
         from .analysis import format_analysis, run_analysis
@@ -285,6 +317,16 @@ def _trading(args) -> int:
         print(f"保存しました: {out}")
         return 0
     return 1
+
+
+def _supply_study(ds, train, test, out) -> str:
+    from . import supply
+    from .scoring import compute
+    from .spec import preset
+    p = preset("supply")
+    tradable = compute(ds, p).total.notna()   # 除外条件に当たっていない(ルール上買えた)日
+    path = supply.write_study(ds, p, out, train, test, tradable=tradable)
+    return path.read_text(encoding="utf-8")
 
 
 def _paper(args) -> int:

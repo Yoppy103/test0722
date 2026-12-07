@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "版(wide = 分散拡大版 / all = 3版を比較 / mentions = 動画で挙げた銘柄の検証)"
+        description: "版(wide = 分散拡大版 / all = 3版を比較 / mentions = 動画で挙げた銘柄の検証 / supply = サプライチェーン加点あり・なしを比較)"
         required: false
         default: "wide"
       grid:
@@ -77,6 +77,7 @@ jobs:
             cat data/backtest/mentions_report.md >> "$GITHUB_STEP_SUMMARY"
           elif [ -f data/backtest/comparison.md ]; then
             cat data/backtest/comparison.md >> "$GITHUB_STEP_SUMMARY"
+            [ -f data/backtest/supply_study/supply_report.md ] && cat data/backtest/supply_study/supply_report.md >> "$GITHUB_STEP_SUMMARY"
             for f in data/backtest/*/backtest_report.md; do echo; cat "$f"; done >> "$GITHUB_STEP_SUMMARY"
           else
             echo "結果が作られませんでした。上の「バックテスト」のログを確認してください。" >> "$GITHUB_STEP_SUMMARY"

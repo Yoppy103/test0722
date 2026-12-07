@@ -141,3 +141,18 @@ python3 -m kamioka paper
 3. 結果は実行画面の Summary と、`paper-results` ブランチの `report.md` / `history/` で見られます
 
 記録は `paper-results` ブランチに積み上がり、次回はそこから続きます。Mac で `paper` を実行した記録とは別物です。
+
+## サプライチェーン連動(supply) [仮説]
+
+大口顧客(トヨタ・ホンダ・任天堂・NTT・TSMC・エヌビディア・アップルなど)に良い知らせが出たら、その仕入先の日本株に加点します。
+
+- 取引先の表: `kamioka/data/supply_chain.csv`(仕入先コード、顧客、依存度 weight 1.0/0.5)。試作は AI が公開情報の知識から作ったもので、有価証券報告書での裏取りはまだです。行を足せばそのまま使えます。
+- きっかけ: 国内の顧客は「営業利益予想の上方修正 +5%以上」と「決算翌日に株価が TOPIX より +3%以上強い」。海外の顧客は「1日で指数より +5%以上強い」(yfinance、取れなければ stooq)。
+- 加点: きっかけから20営業日、仕入先に 10点 × weight(`Params.w_supply`, `supply_days`)。売買ルールは分散拡大版のまま。
+
+```bash
+python -m kamioka supply                         # イベント・スタディ(きっかけの後、仕入先が TOPIX に勝ったか)
+python -m kamioka backtest --version supply --lot 1   # 分散拡大版(加点なし)とサプライチェーン版(加点あり)を比較
+```
+
+GitHub Actions の「上岡ルール バックテスト」で version に `supply` を入れても実行できます。

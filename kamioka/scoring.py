@@ -18,8 +18,8 @@ from . import regime as rg
 from .dataset import Dataset
 from .spec import DOMESTIC_SECTORS, EXPORT_SECTORS, Params
 
-COMPONENTS = ["P52w", "M", "R", "Sseason", "G25", "B", "T200", "Cmargin", "K3", "V", "Isector", "Rev", "Brk"]
-TIMING, TECHNICAL, STOCK = ["P52w", "M", "R", "Sseason", "Rev", "Brk"], ["G25", "B", "T200", "Cmargin"], ["K3", "V", "Isector"]
+COMPONENTS = ["P52w", "M", "R", "Sseason", "G25", "B", "T200", "Cmargin", "K3", "V", "Isector", "Rev", "Brk", "Sc"]
+TIMING, TECHNICAL, STOCK = ["P52w", "M", "R", "Sseason", "Rev", "Brk", "Sc"], ["G25", "B", "T200", "Cmargin"], ["K3", "V", "Isector"]
 EXCLUSIONS = {
     "turnover": "#6 売買代金1億円未満",
     "listed": "#7 上場250営業日未満",
@@ -275,10 +275,16 @@ def compute(ds: Dataset, p: Params, regime_mode: str = "full") -> Scores:
     cross75 = (c > sma75) & (c.shift(1) <= sma75.shift(1))
     recent_cross = cross75.astype(float).rolling(p.breakout_days, min_periods=1).max() > 0
     parts["Brk"] = (low_recent & recent_cross & (c > sma75) & (sma25 > sma25.shift(5))).astype(float) * p.w_breakout
+    # サプライチェーン [仮説]: 大口顧客の上方修正・好決算・株価急伸から supply_days 営業日、仕入先に加点
+    if p.w_supply and ds.supply_rel is not None:
+        from . import supply
+        parts["Sc"] = supply.panel(supply.supplier_events(ds, p), dates, codes, p.supply_days) * p.w_supply
+    else:
+        parts["Sc"] = pd.DataFrame(0.0, index=dates, columns=codes)
 
     raw_total = sum(parts[k].fillna(0) for k in COMPONENTS)
     w_sum = (p.w_p52 + p.w_market + p.w_reversal + p.w_season + p.w_dev25 + p.w_boll + p.w_t200 + p.w_margin
-             + p.w_k3 + p.w_value + p.w_sector + p.w_rev + p.w_breakout)
+             + p.w_k3 + p.w_value + p.w_sector + p.w_rev + p.w_breakout + p.w_supply)
     if w_sum > 0 and abs(w_sum - 100) > 1e-9:   # 配点を変えても満点を100点にそろえる
         raw_total = raw_total * (100 / w_sum)
     raw_total = raw_total.where(c.notna())

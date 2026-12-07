@@ -45,7 +45,11 @@ GRID_FOCUS = {   # 集中版: きっかけの点数 × 集中度 × 毎日の候
     "top_n_daily": [3, 10],
     "war_budget_mult": [1.0, 2.0],
 }
-GRIDS = {"none": {}, "focus": GRID_FOCUS,   # 調整しない(既定値だけ。年ごとの成績を早く見たいとき)
+GRID_SUPPLY = {  # サプライチェーン版: 加点の大きさ × 加点を続ける日数(売買ルールは分散拡大版の既定値)
+    "w_supply": [5, 10, 20],
+    "supply_days": [10, 20, 60],
+}
+GRIDS = {"none": {}, "focus": GRID_FOCUS, "supply": GRID_SUPPLY,   # 調整しない(既定値だけ。年ごとの成績を早く見たいとき)
          "default": GRID, "topn": GRID_TOPN, "wide": GRID_WIDE, "retune": GRID_RETUNE}
 
 
@@ -140,7 +144,7 @@ class Report:
 
 
 def _score_key(p: Params) -> tuple:
-    return (p.strict_200, p.w_rev, p.w_breakout)
+    return (p.strict_200, p.w_rev, p.w_breakout, p.w_supply, p.supply_days, p.supply_jump, p.supply_earn_jump)
 
 
 def split_dates(ds: Dataset, start: date, end: date, train_frac: float) -> tuple[tuple[date, date], tuple[date, date]]:
@@ -166,7 +170,7 @@ def walk_forward(ds: Dataset, start: date, end: date, base: Params | None = None
         val = m.get("excess_annual_pct", np.nan)
         rows.append({"min_score": p.min_score, "top_n_daily": p.top_n_daily, "max_positions": p.max_positions,
                      "add2": p.add2, "add3": p.add3, "stop_from_add3": p.stop_from_add3, "min_rr": p.min_rr,
-                     "w_rev": p.w_rev, "max_position": p.max_position, "war_budget_mult": p.war_budget_mult,
+                     "w_rev": p.w_rev, "w_supply": p.w_supply, "supply_days": p.supply_days, "max_position": p.max_position, "war_budget_mult": p.war_budget_mult,
                      "strict_200": p.strict_200,
                      "excess_annual_pct": val, "max_drawdown_pct": m.get("max_drawdown_pct"),
                      "positions": m.get("positions")})
